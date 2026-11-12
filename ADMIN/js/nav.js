@@ -115,7 +115,7 @@ const viewMeta = {
   shops:     { title:'Shops', crumb:'Units across all complexes', action:'Add shop' },
   submeters: { title:'Add Submeter', crumb:'Electricity submeters — add, assign to a shop, and see each meter\'s full history', action:null },
   users:     { title:'Users', crumb:'Admins and tenants', action:'Add user' },
-  billing:   { title:'Finance', crumb:'Add, manage, and browse every bill and payment — tenant-wise, property-wise, or by dues overview', action:null },
+  billing:   { title:'Finance', crumb:'Month by month: who was billed, who paid, who still owes', action:null },
   deposits:  { title:'Deposit Payments', crumb:'Security deposit collection tracking', action:'Record deposit' },
   meters:    { title:'Meter Readings', crumb:'Check the photo, enter what you read, approve — the bill is raised for you', action:null },
   collectSubmeter: { title:'Collect Submeter', crumb:'Enter a reading and photo yourself, on behalf of a tenant who can\'t send one', action:null },
@@ -205,7 +205,7 @@ async function renderView(view){
       case 'shops': content.innerHTML = await shopsView(); attachShopHandlers(); break;
       case 'submeters': content.innerHTML = await submetersView(); attachSubmeterHandlers(); break;
       case 'users': content.innerHTML = await usersView(); attachUserHandlers(); break;
-      case 'billing': content.innerHTML = await billingView(); attachBillingHandlers(); break;
+      case 'billing': content.innerHTML = await financeHubView(); attachFinanceHubHandlers(); break;
       case 'deposits': content.innerHTML = await depositsView(); attachDepositHandlers(); break;
       case 'meters': content.innerHTML = await metersView(); attachMeterHandlers(); break;
       case 'collectSubmeter': content.innerHTML = await collectSubmeterView(); attachCollectSubmeterHandlers(); break;

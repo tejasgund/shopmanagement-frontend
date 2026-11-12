@@ -1072,3 +1072,69 @@ td .row-actions{ display:flex; gap:6px; justify-content:flex-end; }
   font-size: 11.5px; font-weight: 650; text-decoration: none; white-space: nowrap;
 }
 .late-fee-chip:hover { text-decoration: underline; }
+
+/* ================================================================
+   FINANCE (finance-hub.js) — rebuilt 2026-11
+   ================================================================ */
+.fin-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+.fin-tabs{ display:flex; gap:4px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:4px; flex-wrap:wrap; }
+.fin-tab{ border:0; background:transparent; padding:8px 14px; border-radius:var(--radius-sm); font-weight:600; font-size:13.5px; color:var(--muted); cursor:pointer; }
+.fin-tab:hover{ color:var(--ink); }
+.fin-tab.active{ background:var(--paper-raised); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.fin-head-actions{ display:flex; gap:8px; }
+
+.fin-toolbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.fin-month-nav{ display:flex; align-items:center; gap:6px; }
+.fin-month-nav select, .fin-select{ padding:8px 10px; border:1.5px solid var(--line); border-radius:var(--radius-sm); background:var(--paper-raised); font-size:13.5px; color:var(--ink); }
+.fin-month-nav select{ font-weight:600; }
+.fin-select-wide{ min-width:260px; }
+.fin-search{ flex:1; min-width:200px; }
+.fin-export{ display:flex; gap:6px; margin-left:auto; }
+.fin-chips{ flex-wrap:wrap; margin-bottom:16px; }
+.fin-check{ display:flex; align-items:center; gap:6px; font-size:13px; color:var(--ink); white-space:nowrap; }
+
+.fin-stats{ grid-template-columns:repeat(auto-fit, minmax(190px,1fr)); }
+.fin-stats .stat-card .value{ font-size:22px; }
+.fin-warn{ background:#FFF4E0; border:1px solid #F1D19A; color:#7A4E0B; border-radius:var(--radius-sm); padding:9px 12px; font-size:13px; margin-bottom:14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.fin-note{ font-size:12.5px; color:var(--muted); margin-top:8px; }
+.fin-count{ font-size:12.5px; color:var(--muted); margin-bottom:6px; }
+.fin-section-title{ font-weight:700; font-size:14px; margin:4px 0 8px; }
+
+.fin-register td, .fin-register th{ white-space:nowrap; }
+.fin-row{ cursor:pointer; }
+.fin-row:hover td{ background:var(--paper); }
+.fin-row.open td{ background:var(--paper); }
+.fin-detail > td{ background:var(--paper); padding:12px 14px 16px !important; }
+.fin-detail-grid{ display:grid; grid-template-columns:1.4fr 1fr; gap:16px; }
+@media (max-width:1100px){ .fin-detail-grid{ grid-template-columns:1fr; } }
+.fin-detail-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; font-size:13px; }
+.fin-inner-table table{ font-size:12.5px; }
+.fin-inner-table td, .fin-inner-table th{ white-space:nowrap; }
+.fin-actions{ white-space:nowrap; text-align:right; }
+.fin-actions .btn + .btn{ margin-left:4px; }
+.fin-future td{ opacity:.55; }
+
+.fin-name{ font-weight:600; }
+.fin-muted{ font-size:11.5px; color:var(--muted); }
+.fin-zero{ color:var(--muted); opacity:.6; }
+.fin-strong{ font-weight:700; }
+.fin-red{ color:var(--danger); }
+.fin-green{ color:var(--green-deep); }
+.fin-tag{ display:inline-block; font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:999px; background:var(--paper); border:1px solid var(--line); color:var(--muted); vertical-align:middle; }
+.fin-tag-red{ background:var(--danger-soft); border-color:transparent; color:var(--danger); }
+.fin-tag-amber{ background:#FFF0D6; border-color:transparent; color:#8A5A10; }
+.btn-link{ background:none; border:0; padding:0; color:var(--green-deep); font-weight:600; text-decoration:underline; cursor:pointer; font-size:inherit; }
+
+.pill.st-paid{ background:var(--success-soft); color:var(--success); }
+.pill.st-paid .pill-dot{ background:var(--success); }
+.pill.st-partial{ background:#FFF0D6; color:#8A5A10; }
+.pill.st-partial .pill-dot{ background:#D08A1E; }
+.pill.st-unpaid{ background:var(--danger-soft); color:var(--danger); }
+.pill.st-unpaid .pill-dot{ background:var(--danger); }
+.pill.st-nobill{ background:var(--paper); color:var(--muted); }
+.pill.st-nobill .pill-dot{ background:var(--muted); }
+
+.fin-ledger-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:14px 16px; margin-bottom:14px; flex-wrap:wrap; }
+.fin-ledger-name{ font-family:var(--font-display); font-size:20px; font-weight:600; }
+.fin-ledger-shops{ margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
+.fin-ledger-actions{ display:flex; gap:8px; }
