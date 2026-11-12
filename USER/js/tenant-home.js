@@ -249,6 +249,7 @@ function shopBlockHtml(shop){
         </span>
       </div>` : ''}
     </div>
+    ${agreementDocsHtml(shop)}
 
     <!-- Deposit -->
     ${depositDue > 0 || depositPaid > 0 ? `
@@ -337,3 +338,69 @@ function attachHomeHandlers(){
     btn.addEventListener('click', () => openSendReadingModal(Number(btn.dataset.sendReading))));
   document.getElementById('tpHomePayCta')?.addEventListener('click', openPayTotalModal);
 }
+
+/* ================================================================
+   AGREEMENT DOCUMENTS — uploaded by the office, read-only here.
+   Come down with each shop in /api/tenant/home. The file endpoint
+   needs the auth header, so the file is fetched as a blob and then
+   opened (View) or saved (Download) — never a plain link.
+   ================================================================ */
+function agreementDocsHtml(shop){
+  const docs = shop.agreement_documents || [];
+  if (!docs.length) return '';
+  return `
+    <div class="tp-shop-sub">${t('shop.agreementDocs')}</div>
+    <div class="tp-shop-facts">
+      ${docs.map(d => `
+      <div class="tp-fact" style="align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="tp-fact-label" style="flex-shrink:1; min-width:0; overflow-wrap:anywhere;">
+          📄 ${escapeHtml(d.title || d.original_name || t('shop.agreement'))}
+          <small style="display:block;">${dateFmt(d.uploaded_at)}</small>
+        </span>
+        <span style="display:flex; gap:6px; margin-left:auto;">
+          <button type="button" class="tp-btn tp-btn-ghost tp-btn-sm" data-agr-view="${d.id}">${t('shop.docView')}</button>
+          <button type="button" class="tp-btn tp-btn-ghost tp-btn-sm" data-agr-download="${d.id}">${t('shop.docDownload')}</button>
+        </span>
+      </div>`).join('')}
+    </div>`;
+}
+
+async function openTenantAgreementDoc(docId, inline){
+  // Open the tab inside the tap itself so mobile pop-up blockers allow it.
+  const tab = inline ? window.open('', '_blank') : null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/agreement-documents/${docId}/download${inline ? '?inline=true' : ''}`, {
+      headers: { 'Authorization': `Bearer ${state.token}` },
+    });
+    if (res.status === 401){ handleAuthExpired(); return; }
+    if (!res.ok){
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.detail || t('shop.docError'));
+    }
+    const url = URL.createObjectURL(await res.blob());
+    if (inline){
+      if (tab) tab.location.href = url; else window.open(url, '_blank');
+    } else {
+      const m = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = m ? m[1] : `agreement-${docId}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) {
+    if (tab) tab.close();
+    showToast(err.message || t('shop.docError'), 'error');
+  }
+}
+
+// One delegated listener: shop blocks are re-rendered often (tab switches,
+// language change), so per-render wiring would be easy to miss.
+document.addEventListener('click', (e) => {
+  const view = e.target.closest('[data-agr-view]');
+  if (view){ openTenantAgreementDoc(Number(view.dataset.agrView), true); return; }
+  const dl = e.target.closest('[data-agr-download]');
+  if (dl){ openTenantAgreementDoc(Number(dl.dataset.agrDownload), false); }
+});

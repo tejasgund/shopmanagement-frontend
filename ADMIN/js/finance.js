@@ -85,11 +85,14 @@ function openEditAgreementModal(userId, userName, shopId, shopNumber, startIso, 
         <input type="date" id="editAgreementEnd" value="${endVal}">
       </div>
     </div>
+    ${agreementDocsSectionHtml()}
   `, `
     <button class="btn btn-ghost" id="cancelBtn">Cancel</button>
     <button class="btn btn-primary" id="saveAgreementBtn">Save</button>
   `);
   document.getElementById('cancelBtn').addEventListener('click', goBack);
+  loadAgreementDocs(userId, shopId);
+  wireAgreementDocUpload(userId, shopId);
   document.getElementById('saveAgreementBtn').addEventListener('click', async () => {
     await withSavingState('saveAgreementBtn', async () => {
       const agreement_start_date = document.getElementById('editAgreementStart').value || null;
