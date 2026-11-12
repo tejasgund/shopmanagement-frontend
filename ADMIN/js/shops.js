@@ -136,6 +136,7 @@ function renderShopsForComplex(shops, complexes, complexKey){
               <td><div class="row-actions">
                 ${hasTenant ? `<button class="btn-icon" data-edit-agreement-shop="${s.id}" data-userid="${owner.id}" data-shopnum="${escapeHtml(s.shop_number)}" data-start="${start||''}" data-end="${end||''}" aria-label="Edit agreement dates" title="Edit agreement dates">${editIcon()}</button>` : ''}
                 ${hasTenant ? `<button class="btn-icon" data-deassign-shop="${s.id}" data-shopnum="${escapeHtml(s.shop_number)}" data-tenant="${escapeHtml(owner.name)}" data-userid="${owner.id}" aria-label="Deassign tenant" title="Deassign tenant">${unlinkIcon()}</button>` : ''}
+                <button class="btn-icon" data-agreement-history="${s.id}" data-shopnum="${escapeHtml(s.shop_number)}" aria-label="Agreement history" title="Agreement history (all tenants)">${docIcon()}</button>
                 <button class="btn-icon" data-edit-shop="${s.id}" aria-label="Edit shop details">${editIcon()}</button>
                 <button class="btn-icon" data-delete-shop="${s.id}" data-name="${escapeHtml(s.shop_number)}" aria-label="Delete">${trashIcon()}</button>
               </div></td>
@@ -204,6 +205,9 @@ function attachShopHandlers(){
       btn.dataset.tenant,
       Number(btn.dataset.userid)
     ));
+  });
+  document.querySelectorAll('[data-agreement-history]').forEach(btn => {
+    btn.addEventListener('click', () => openShopAgreementHistory(Number(btn.dataset.agreementHistory), btn.dataset.shopnum));
   });
   document.querySelectorAll('[data-edit-shop]').forEach(btn => {
     btn.addEventListener('click', () => openEditShopModal(Number(btn.dataset.editShop)));

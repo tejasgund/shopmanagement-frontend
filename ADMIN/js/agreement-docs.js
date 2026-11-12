@@ -177,3 +177,61 @@ function wireAgreementDocUpload(userId, shopId){
     }
   });
 }
+
+/* ================================================================
+   AGREEMENT HISTORY — every agreement ever uploaded for a shop,
+   past tenants included. Opened from the 📄 button on the Shops
+   list. Once a tenant leaves, this is the only screen that still
+   reaches their signed agreement (the Edit-agreement modal above is
+   tied to the tenant assigned right now). Read-only on purpose:
+   uploading belongs to the current assignment.
+   ================================================================ */
+function docIcon(){ return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`; }
+
+async function openShopAgreementHistory(shopId, shopNumber){
+  openModal(`Agreement history — ${shopNumber || ''}`,
+    `<div style="text-align:center; padding:24px 0;"><div class="spinner dark" style="margin:0 auto;"></div></div>`,
+    `<button class="btn btn-ghost" id="agrHistCloseBtn">Close</button>`);
+  document.getElementById('agrHistCloseBtn').addEventListener('click', closeModal);
+  const body = document.getElementById('modalBody');
+  try {
+    const d = await api(`/api/shops/${shopId}/agreement-documents`);
+    const docs = d.documents || [];
+    if (!docs.length){
+      body.innerHTML = `<div style="padding:16px 0; color:var(--muted); font-size:13.5px;">No agreement documents have been uploaded for this shop yet.<br>Upload one from the ✎ <strong>Edit agreement</strong> button of the assigned tenant.</div>`;
+      return;
+    }
+    body.innerHTML = `
+      <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">All tenants, newest first. Tenants only ever see their own agreements.</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Tenant</th><th>Document</th><th>Uploaded</th><th class="num">Size</th><th></th></tr></thead>
+        <tbody>${docs.map(doc => `
+          <tr>
+            <td>
+              <div>${escapeHtml(doc.tenant_name || `User #${doc.user_id}`)}</div>
+              <div style="font-size:11.5px; color:${doc.is_current_tenant ? 'var(--green)' : 'var(--muted)'};">
+                ${doc.is_current_tenant ? 'Current tenant' : 'Past tenant'}${doc.tenant_mobile ? ` · ${escapeHtml(doc.tenant_mobile)}` : ''}
+              </div>
+            </td>
+            <td>
+              <div>${escapeHtml(doc.title || doc.original_name || `Document #${doc.id}`)}</div>
+              ${doc.title && doc.original_name ? `<div style="font-size:11.5px; color:var(--muted);">${escapeHtml(doc.original_name)}</div>` : ''}
+            </td>
+            <td>${dateFmt(doc.uploaded_at)}${doc.uploaded_by_name ? `<div style="font-size:11.5px; color:var(--muted);">${escapeHtml(doc.uploaded_by_name)}</div>` : ''}</td>
+            <td class="num">${fileSizeFmt(doc.size_bytes)}</td>
+            <td style="white-space:nowrap; text-align:right;">
+              <button type="button" class="btn btn-ghost btn-sm" data-hist-view="${doc.id}">View</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-hist-download="${doc.id}">Download</button>
+            </td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`;
+    body.querySelectorAll('[data-hist-view]').forEach(b =>
+      b.addEventListener('click', () => openAgreementDocument(Number(b.dataset.histView), true)));
+    body.querySelectorAll('[data-hist-download]').forEach(b =>
+      b.addEventListener('click', () => openAgreementDocument(Number(b.dataset.histDownload), false)));
+  } catch (err) {
+    body.innerHTML = `<div class="error-banner"><span>${escapeHtml(err.message)}</span></div>`;
+  }
+}
+
