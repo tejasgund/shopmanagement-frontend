@@ -165,7 +165,10 @@ async function renderPaymentForm(presel){
       <div class="pay-summary" style="margin-top:10px;">
         <div class="ps-row"><span class="ps-key">Amount received</span><span class="ps-val" id="pvReceived">—</span></div>
         <div class="ps-row"><span class="ps-key">Allocated to bills</span><span class="ps-val" id="pvAllocated">—</span></div>
-        <div class="ps-row ps-total"><span class="ps-key">Unallocated (left over)</span><span class="ps-val" id="pvUnallocated">—</span></div>
+        <div class="ps-row ps-total"><span class="ps-key">Kept as advance</span><span class="ps-val" id="pvUnallocated">—</span></div>
+      </div>
+      <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">
+        One receipt is saved for the whole amount. Anything not split to a bill stays as the tenant's advance and pays their next bills automatically.
       </div>
     </div>
   `, `
@@ -201,7 +204,8 @@ async function renderPaymentForm(presel){
   function renderPreviewRows(){
     const wrap = document.getElementById('pPreviewRows');
     if (_previewRows.length === 0){
-      wrap.innerHTML = `<div style="font-size:13px; color:var(--muted); padding:8px 0;">No pending bills found for this selection — nothing to allocate.</div>`;
+      wrap.innerHTML = `<div style="font-size:13px; color:var(--muted); padding:8px 0;">Nothing is owed right now. The full amount will be <strong>kept as advance</strong> and used automatically for this tenant's next bills.</div>`;
+      updatePreviewTotals();
       return;
     }
     wrap.innerHTML = _previewRows.map((r, i) => `
@@ -619,7 +623,7 @@ async function renderPaymentForm(presel){
           document.getElementById('pAmountField').style.display = 'none';
           document.getElementById('pBackBtn').style.display = 'inline-flex';
           document.getElementById('pSaveBtn').textContent = 'Confirm & record payment(s)';
-          document.getElementById('pSaveBtn').disabled = _previewRows.length === 0;
+          document.getElementById('pSaveBtn').disabled = false;   // no bills = whole amount kept as advance
           renderPreviewRows();
         });
         return;
@@ -627,7 +631,6 @@ async function renderPaymentForm(presel){
 
       // STEP 2: admin has reviewed/edited the preview — actually create the payments
       const allocations = _previewRows.filter(r => r.allocated > 0).map(r => ({ bill_id: r.bill_id, amount: r.allocated }));
-      if (allocations.length === 0){ showToast('Nothing to allocate — all amounts are 0', 'error'); return; }
 
       await withSavingState('pSaveBtn', async () => {
         const res = await api('/api/payment/auto-allocate/confirm', { method:'POST', body:{
@@ -639,8 +642,8 @@ async function renderPaymentForm(presel){
         closeModal();
         const n = res.allocations.length;
         const capped = res.allocations.filter(a => a.note).length;
-        let msg = `${currency(res.total_allocated)} allocated across ${n} bill(s).`;
-        if (res.unallocated_amount > 0.005) msg += ` ${currency(res.unallocated_amount)} left unallocated.`;
+        let msg = `Receipt ${res.receipt_no || ''} saved. ${currency(res.total_allocated)} paid on ${n} bill(s).`;
+        if (res.kept_as_advance > 0.005) msg += ` ${currency(res.kept_as_advance)} kept as advance.`;
         if (capped > 0) msg += ` ${capped} amount(s) were capped — balances had changed since preview.`;
         showToast(msg, 'success');
         await renderView('billing');
@@ -665,7 +668,7 @@ async function renderPaymentForm(presel){
       return;
     }
     if (amount > Number(bill.pending_amount) + 0.001){
-      showFieldError('pAmountErr', `Amount exceeds pending due of ${currency(bill.pending_amount)}`);
+      showFieldError('pAmountErr', `Amount exceeds this bill's due of ${currency(bill.pending_amount)}. To take more (it pays older bills, the rest is kept as advance), use Auto Allocate.`);
       document.getElementById('pAmount').classList.add('invalid');
       return;
     }

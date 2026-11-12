@@ -41,6 +41,7 @@ function finState(){
       reg: null,
       ledgerUser: '', ledgerYear: now.getFullYear(), ledgerShop: '', ledgerMonth: null, ledger: null,
       defMin: 1, defOverdue: false, defComplex: '', defQ: '', def: null,
+      rcUser: '', rcQ: '', rcFrom: '', rcTo: '', rcKind: '', rcPage: 1, rc: null,
     };
   }
   return state.fin;
@@ -67,6 +68,7 @@ async function financeHubView(){
   const tabs = [
     ['register',   'Month register'],
     ['ledger',     'Tenant ledger'],
+    ['receipts',   'Receipts'],
     ['defaulters', 'Defaulters'],
     ['deposits',   'Deposits ↗'],
   ];
@@ -116,7 +118,7 @@ function attachFinanceHubHandlers(){
 
   // Every arrival here (including the renderView('billing') that each
   // add/edit/delete modal ends with) may follow a change: always refetch.
-  f.reg = null; f.ledger = null; f.def = null;
+  f.reg = null; f.ledger = null; f.def = null; f.rc = null;
   renderFinBody(true);
 }
 
@@ -124,6 +126,7 @@ function renderFinBody(refetch){
   const f = finState();
   if (f.tab === 'ledger') return renderFinLedger(refetch);
   if (f.tab === 'defaulters') return renderFinDefaulters(refetch);
+  if (f.tab === 'receipts') return renderFinReceipts(refetch);
   return renderFinRegister(refetch);
 }
 
@@ -184,6 +187,10 @@ function finWireActions(root, lookup){
     if (act === 'pay-tenant') return finPayForTenant(id, Number(btn.dataset.shop) || null);
     if (act === 'ledger') return finOpenLedger(id, Number(btn.dataset.shop) || null, Number(btn.dataset.year) || null);
     if (act === 'new-bill') return openBillModal(id);
+    if (act === 'receipt') return openReceiptModal(id);
+    if (act === 'edit-receipt') return finWithReceipt(id, openEditReceiptModal);
+    if (act === 'del-receipt') return finWithReceipt(id, confirmDeleteReceipt);
+    if (act === 'refund') return openRefundModal(id || null);
   }));
 }
 
@@ -219,10 +226,11 @@ function finPaymentsTableHtml(payments){
   if (!payments.length) return `<div class="empty-compact">No payments.</div>`;
   return `
   <div class="table-wrap fin-inner-table"><table>
-    <thead><tr><th>Date</th><th class="num">Amount</th><th>Method</th><th>For bill</th><th>Remarks</th><th></th></tr></thead>
+    <thead><tr><th>Date</th><th>Receipt</th><th class="num">Amount</th><th>Method</th><th>For bill</th><th>Remarks</th><th></th></tr></thead>
     <tbody>${payments.map(p => `
       <tr>
         <td>${dateFmt(p.payment_date)}</td>
+        <td>${p.receipt_id ? `<button type="button" class="btn-link" data-fin-act="receipt" data-id="${p.receipt_id}">${escapeHtml(p.receipt_no)}</button>` : '<span class="fin-muted">—</span>'}</td>
         <td class="num"><strong>${finMoney(p.amount)}</strong></td>
         <td>${escapeHtml(p.payment_method || '—')}${p.online ? ' <span class="fin-tag">Online</span>' : ''}</td>
         <td>${escapeHtml(p.bill_type || '')} <span class="fin-muted">#${p.bill_id}${p.bill_date ? ' · ' + FIN_MONTHS_SHORT[new Date(p.bill_date).getMonth()] + ' ' + new Date(p.bill_date).getFullYear() : ''}</span></td>
@@ -344,7 +352,9 @@ function finRegisterSummaryHtml(){
     <div class="card stat-card ${s.due > 0 ? 'accent-rust' : 'accent-green'}"><div class="label">Still due · this month</div><div class="value mono">${finMoney(s.due)}</div>
       <div class="sub">${s.unpaid_count} unpaid · ${s.partial_count} partial · ${s.paid_count} paid</div></div>
     <div class="card stat-card"><div class="label">Cash received in month</div><div class="value mono">${finMoney(s.received_in_month)}</div>
-      <div class="sub">All payments dated this month, for any bill</div></div>
+      <div class="sub">${s.receipts_in_month || 0} receipt(s), any bill or advance${s.refunded_in_month ? ` · refunded ${finMoney(s.refunded_in_month)}` : ''}</div></div>
+    <div class="card stat-card ${s.advance_held > 0 ? 'accent-green' : ''}"><div class="label">Advance held</div><div class="value mono">${finMoney(s.advance_held || 0)}</div>
+      <div class="sub">Paid ahead by tenants · used on their next bills automatically</div></div>
     <div class="card stat-card ${s.older_due > 0 ? 'accent-rust' : ''}"><div class="label">Older dues</div><div class="value mono">${finMoney(s.older_due)}</div>
       <div class="sub">Unpaid from earlier months · total owed ${finMoney(s.total_owed)}</div></div>
   </div>
@@ -417,7 +427,7 @@ function finRegisterRowHtml(r){
   <tr data-fin-row="${key}" class="fin-row ${open ? 'open' : ''}">
     <td>
       <div class="fin-name">${open ? '▾' : '▸'} ${escapeHtml(r.tenant_name)}</div>
-      <div class="fin-muted">${escapeHtml(r.mobile || '')}${r.is_current ? '' : ' · <span class="fin-tag">Past tenant</span>'}</div>
+      <div class="fin-muted">${escapeHtml(r.mobile || '')}${r.is_current ? '' : ' · <span class="fin-tag">Past tenant</span>'}${r.tenant_advance > 0 ? ` · <span class="fin-tag fin-tag-green" title="Paid ahead; used on the next bills automatically">Advance ${finMoney(r.tenant_advance)}</span>` : ''}</div>
     </td>
     <td><span class="mono">${escapeHtml(r.shop_number || '—')}</span><div class="fin-muted">${escapeHtml(r.complex_name || '')}</div></td>
     <td class="num">${r.rent_bill_missing ? '<span class="fin-tag fin-tag-amber" title="No rent bill this month">Missing</span>' : finZero(r.rent)}</td>
@@ -530,8 +540,9 @@ async function renderFinLedger(refetch){
       <div class="fin-ledger-shops">${d.shops.map(s => `<span class="fin-tag">${escapeHtml(s.shop_number || '#'+s.id)}${s.complex_name ? ' · ' + escapeHtml(s.complex_name) : ''} · ${finMoney(s.monthly_rent)}/mo${s.is_current ? '' : ' · past'}</span>`).join(' ')}</div>
     </div>
     <div class="fin-ledger-actions">
-      ${d.outstanding_now > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-fin-act="pay-tenant" data-id="${d.tenant.id}" data-shop="${f.ledgerShop || ''}">+ Record payment</button>` : ''}
+      <button type="button" class="btn btn-primary btn-sm" data-fin-act="pay-tenant" data-id="${d.tenant.id}" data-shop="${f.ledgerShop || ''}">+ Record payment</button>
       <button type="button" class="btn btn-ghost btn-sm" data-fin-act="new-bill" data-id="${d.tenant.id}">+ New bill</button>
+      ${d.advance_now > 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-fin-act="refund" data-id="${d.tenant.id}">Refund advance</button>` : ''}
     </div>
   </div>
 
@@ -541,11 +552,13 @@ async function renderFinLedger(refetch){
     <div class="card stat-card accent-green"><div class="label">Received in ${d.year}</div><div class="value mono">${finMoney(d.totals.received)}</div></div>
     <div class="card stat-card ${d.outstanding_now > 0 ? 'accent-rust' : 'accent-green'}"><div class="label">Owes right now</div><div class="value mono">${finMoney(d.outstanding_now)}</div>
       <div class="sub">All unpaid bills, every year</div></div>
+    <div class="card stat-card ${d.advance_now > 0 ? 'accent-green' : ''}"><div class="label">Advance now</div><div class="value mono">${finMoney(d.advance_now || 0)}</div>
+      <div class="sub">Paid ahead · used on the next bills automatically</div></div>
   </div>
 
   <div class="fin-section-title">Month by month — ${d.year} <span class="fin-muted">· click a month to filter the lists below</span></div>
   <div class="table-wrap"><table class="fin-ledger-months">
-    <thead><tr><th>Month</th><th class="num">Billed</th><th class="num">Paid (for that month)</th><th class="num">Still due</th><th class="num">Cash received</th><th class="num">Balance owed at month end</th><th>Status</th></tr></thead>
+    <thead><tr><th>Month</th><th class="num">Billed</th><th class="num">Paid (for that month)</th><th class="num">Still due</th><th class="num">Cash received</th><th class="num">Balance at month end</th><th>Status</th></tr></thead>
     <tbody>${d.months.map(m => `
       <tr data-fin-month="${m.month}" class="fin-row ${sel === m.month ? 'open' : ''} ${m.is_future ? 'fin-future' : ''}">
         <td><strong>${FIN_MONTHS[m.month-1]}</strong></td>
@@ -553,7 +566,7 @@ async function renderFinLedger(refetch){
         <td class="num fin-green">${finZero(m.paid)}</td>
         <td class="num ${m.due > 0 ? 'fin-red' : ''}">${finZero(m.due)}</td>
         <td class="num">${finZero(m.received)}</td>
-        <td class="num fin-strong ${m.balance_end > 0 ? 'fin-red' : ''}">${m.is_future ? '<span class="fin-zero">—</span>' : finMoney(m.balance_end)}</td>
+        <td class="num fin-strong ${m.balance_end > 0 ? 'fin-red' : m.balance_end < 0 ? 'fin-green' : ''}">${m.is_future ? '<span class="fin-zero">—</span>' : finBalanceHtml(m.balance_end)}</td>
         <td>${m.is_future && !m.billed ? '' : finPill(m.status)}</td>
       </tr>`).join('')}
     </tbody>
@@ -561,7 +574,7 @@ async function renderFinLedger(refetch){
       <td><strong>${d.year}</strong></td>
       <td class="num fin-strong">${finMoney(d.totals.billed)}</td><td class="num">${finMoney(d.totals.paid)}</td>
       <td class="num">${finMoney(d.totals.due)}</td><td class="num">${finMoney(d.totals.received)}</td>
-      <td class="num fin-strong">${finMoney(d.closing_balance)}</td><td></td>
+      <td class="num fin-strong">${finBalanceHtml(d.closing_balance)}</td><td></td>
     </tr></tfoot>
   </table></div>
 
@@ -574,7 +587,10 @@ async function renderFinLedger(refetch){
       <div class="fin-detail-head"><strong>Payments${sel ? ' · ' + FIN_MONTHS[sel-1] : ' · ' + d.year}</strong></div>
       ${finPaymentsTableHtml(payments)}
     </div>
-  </div>`;
+  </div>
+
+  <div class="fin-section-title" style="margin-top:18px;">Receipts · ${d.year} <span class="fin-muted">· each amount the tenant handed over, and where it went</span></div>
+  ${finReceiptsTableHtml((d.receipts || []).filter(r => inMonth(r.received_date)), { hideTenant: true })}`;
   wire();
   body.querySelectorAll('tr[data-fin-month]').forEach(tr => tr.addEventListener('click', () => {
     const m = Number(tr.dataset.finMonth);
@@ -707,10 +723,10 @@ function exportFinRegisterCsv(){
   if (!f.reg) return;
   const rows = finRegisterFilteredRows();
   finDownloadCsv(`finance-${f.year}-${String(f.month).padStart(2,'0')}.csv`,
-    ['Tenant','Mobile','Shop','Complex','Current tenant','Rent','Electricity','Late fee','Other','Billed','Paid','Due','Older due','Total owed','Cash received in month','Status','Rent bill missing'],
+    ['Tenant','Mobile','Shop','Complex','Current tenant','Rent','Electricity','Late fee','Other','Billed','Paid','Due','Older due','Total owed','Paid on this shop in month','Tenant advance','Status','Rent bill missing'],
     rows.map(r => [r.tenant_name, r.mobile, r.shop_number, r.complex_name, r.is_current ? 'Yes' : 'No',
       r.rent, r.electricity, r.late_fee, r.other, r.billed, r.paid, r.due, r.older_due, r.total_owed,
-      r.received_in_month, finStatusLabel(r.status), r.rent_bill_missing ? 'Yes' : '']));
+      r.received_in_month, r.tenant_advance || 0, finStatusLabel(r.status), r.rent_bill_missing ? 'Yes' : '']));
 }
 
 function exportFinRegisterPdf(){
@@ -793,4 +809,332 @@ function exportFinDefaultersCsv(){
     finDefaultersFilteredRows().map(r => [r.tenant_name, r.mobile, r.shops.map(s => s.shop_number).join(' / '),
       r.is_current_tenant ? 'Yes' : 'No', r.total_owed, r.overdue_amount, r.months_unpaid, r.unpaid_bills,
       (r.oldest_unpaid_date || '').slice(0,10), (r.last_payment_date || '').slice(0,10), r.last_payment_amount ?? '']));
+}
+
+/* ================================================================
+   RECEIPTS — one per amount of money a tenant handed over (or, as a
+   refund, got back). Backed by /api/receipts (routers/receipts.py);
+   every rule lives in services/receipts.py on the server.
+   ================================================================ */
+function finBalanceHtml(n){
+  const v = Number(n || 0);
+  if (v < 0) return `<span class="fin-green" title="Paid ahead">Advance ${finMoney(-v)}</span>`;
+  return finMoney(v);
+}
+function finPeriodLabel(p){
+  if (!p) return '';
+  const [y, m] = p.split('-').map(Number);
+  return `${FIN_MONTHS_SHORT[m-1]} ${y}`;
+}
+function finSplitSummary(r){
+  if (r.kind === 'refund') return '<span class="fin-muted">Advance given back</span>';
+  const parts = (r.lines || []).map(l => `${finPeriodLabel(l.period)} ${escapeHtml(l.bill_type)} ${finMoney(l.amount)}`);
+  if (r.advance_left > 0) parts.push(`<span class="fin-green">Advance ${finMoney(r.advance_left)}</span>`);
+  if (!parts.length) return '<span class="fin-muted">—</span>';
+  return parts.slice(0, 4).join(' · ') + (parts.length > 4 ? ` · +${parts.length - 4} more` : '');
+}
+
+function finReceiptsTableHtml(list, opts = {}){
+  if (!list.length) return `<div class="empty-compact">No receipts.</div>`;
+  return `
+  <div class="table-wrap fin-inner-table"><table>
+    <thead><tr>
+      <th>Receipt</th><th>Date</th>${opts.hideTenant ? '' : '<th>Tenant</th>'}<th>Method</th>
+      <th class="num">Amount</th><th class="num">Paid to bills</th><th class="num">Advance left</th><th>Where it went</th><th></th>
+    </tr></thead>
+    <tbody>${list.map(r => `
+      <tr class="${r.kind === 'refund' ? 'fin-refund-row' : ''}">
+        <td><button type="button" class="btn-link" data-fin-act="receipt" data-id="${r.id}">${escapeHtml(r.receipt_no)}</button>${r.kind === 'refund' ? ' <span class="fin-tag fin-tag-red">Refund</span>' : ''}${r.source === 'online' ? ' <span class="fin-tag">Online</span>' : ''}</td>
+        <td>${dateFmt(r.received_date)}</td>
+        ${opts.hideTenant ? '' : `<td><div class="fin-name">${escapeHtml(r.tenant_name || '')}</div><div class="fin-muted">${escapeHtml((r.shops || []).join(', '))}</div></td>`}
+        <td>${escapeHtml(r.payment_method || '')}</td>
+        <td class="num"><strong class="${r.kind === 'refund' ? 'fin-red' : ''}">${r.kind === 'refund' ? '−' : ''}${finMoney(r.amount)}</strong></td>
+        <td class="num">${r.kind === 'refund' ? '' : finZero(r.applied)}</td>
+        <td class="num ${r.advance_left > 0 ? 'fin-green' : ''}">${r.kind === 'refund' ? '' : finZero(r.advance_left)}</td>
+        <td class="fin-split">${finSplitSummary(r)}</td>
+        <td class="fin-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-fin-act="receipt" data-id="${r.id}">View</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-fin-act="edit-receipt" data-id="${r.id}">Edit</button>
+          <button type="button" class="btn btn-danger-ghost btn-sm" data-fin-act="del-receipt" data-id="${r.id}">Delete</button>
+        </td>
+      </tr>`).join('')}
+    </tbody>
+  </table></div>`;
+}
+
+async function finWithReceipt(id, fn){
+  try { fn(await api(`/api/receipts/${id}`)); }
+  catch (err) { showToast(err.message || 'Could not load the receipt', 'error'); }
+}
+
+/* ---- Receipts tab ---- */
+async function renderFinReceipts(refetch){
+  const f = finState();
+  const body = document.getElementById('finBody');
+  if (!body) return;
+  const toolbar = () => `
+    <div class="fin-toolbar">
+      <select id="finRcUser" class="fin-select fin-select-wide">${finTenantOptions(f.rcUser).replace('— choose a tenant —', 'All tenants')}</select>
+      <select id="finRcKind" class="fin-select">
+        <option value="" ${!f.rcKind?'selected':''}>Receipts &amp; refunds</option>
+        <option value="receipt" ${f.rcKind==='receipt'?'selected':''}>Receipts only</option>
+        <option value="refund" ${f.rcKind==='refund'?'selected':''}>Refunds only</option>
+      </select>
+      <label class="fin-check">From <input type="date" id="finRcFrom" class="fin-select" value="${f.rcFrom}"></label>
+      <label class="fin-check">To <input type="date" id="finRcTo" class="fin-select" value="${f.rcTo}"></label>
+      <input type="search" id="finRcSearch" class="search-input fin-search" placeholder="Receipt no., tenant, mobile, method…" value="${escapeHtml(f.rcQ)}">
+      <div class="fin-export">
+        <button type="button" class="btn btn-ghost btn-sm" id="finRcRefund">Refund advance</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="finRcExcel">Excel</button>
+      </div>
+    </div>`;
+  const wire = () => {
+    const go = () => { f.rc = null; f.rcPage = 1; renderFinReceipts(true); };
+    document.getElementById('finRcUser')?.addEventListener('change', (e) => { f.rcUser = e.target.value; go(); });
+    document.getElementById('finRcKind')?.addEventListener('change', (e) => { f.rcKind = e.target.value; go(); });
+    document.getElementById('finRcFrom')?.addEventListener('change', (e) => { f.rcFrom = e.target.value; go(); });
+    document.getElementById('finRcTo')?.addEventListener('change', (e) => { f.rcTo = e.target.value; go(); });
+    let t = null;
+    const s = document.getElementById('finRcSearch');
+    s?.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { f.rcQ = s.value; go(); }, 350); });
+    document.getElementById('finRcRefund')?.addEventListener('click', () => openRefundModal(f.rcUser ? Number(f.rcUser) : null));
+    document.getElementById('finRcExcel')?.addEventListener('click', exportFinReceiptsCsv);
+  };
+  if (refetch || !f.rc){
+    body.innerHTML = toolbar() + finLoadingHtml();
+    wire();
+    try {
+      const qs = new URLSearchParams({ page: f.rcPage, limit: 100 });
+      if (f.rcUser) qs.set('user_id', f.rcUser);
+      if (f.rcKind) qs.set('kind', f.rcKind);
+      if (f.rcFrom) qs.set('start_date', `${f.rcFrom}T00:00:00`);
+      if (f.rcTo) qs.set('end_date', `${f.rcTo}T23:59:59`);
+      if (f.rcQ.trim()) qs.set('search', f.rcQ.trim());
+      f.rc = await api(`/api/receipts?${qs}`);
+    } catch (err) {
+      body.innerHTML = toolbar() + finErrorHtml(err);
+      wire();
+      return;
+    }
+  }
+  const d = f.rc;
+  const recs = d.data.filter(r => r.kind === 'receipt');
+  const refs = d.data.filter(r => r.kind === 'refund');
+  const pages = Math.max(1, Math.ceil(d.total / d.limit));
+  body.innerHTML = toolbar() + `
+  <div class="stat-row fin-stats">
+    <div class="card stat-card"><div class="label">Receipts shown</div><div class="value mono">${recs.length}</div><div class="sub">${d.total} in total for these filters</div></div>
+    <div class="card stat-card accent-green"><div class="label">Money received</div><div class="value mono">${finMoney(recs.reduce((s, r) => s + r.amount, 0))}</div></div>
+    <div class="card stat-card"><div class="label">Kept as advance (unused)</div><div class="value mono">${finMoney(recs.reduce((s, r) => s + r.advance_left, 0))}</div></div>
+    ${refs.length ? `<div class="card stat-card accent-rust"><div class="label">Refunded</div><div class="value mono">${finMoney(refs.reduce((s, r) => s + r.amount, 0))}</div></div>` : ''}
+  </div>
+  ${finReceiptsTableHtml(d.data)}
+  ${pages > 1 ? `<div class="fin-pager">
+      <button type="button" class="btn btn-ghost btn-sm" id="finRcPrev" ${f.rcPage <= 1 ? 'disabled' : ''}>◀ Newer</button>
+      <span class="fin-muted">Page ${f.rcPage} of ${pages}</span>
+      <button type="button" class="btn btn-ghost btn-sm" id="finRcNext" ${f.rcPage >= pages ? 'disabled' : ''}>Older ▶</button>
+    </div>` : ''}`;
+  wire();
+  document.getElementById('finRcPrev')?.addEventListener('click', () => { f.rcPage--; f.rc = null; renderFinReceipts(true); });
+  document.getElementById('finRcNext')?.addEventListener('click', () => { f.rcPage++; f.rc = null; renderFinReceipts(true); });
+  finWireActions(body, { bill: () => null, payment: () => null });
+}
+
+function exportFinReceiptsCsv(){
+  const f = finState();
+  if (!f.rc) return;
+  finDownloadCsv(`receipts-${toDateInputValue(new Date())}.csv`,
+    ['Receipt','Type','Date','Tenant','Mobile','Shops','Method','Amount','Paid to bills','Advance left','Split','Remarks'],
+    f.rc.data.map(r => [r.receipt_no, r.kind === 'refund' ? 'Refund' : 'Receipt', (r.received_date || '').slice(0, 10),
+      r.tenant_name, r.mobile, (r.shops || []).join(' / '), r.payment_method,
+      r.kind === 'refund' ? -r.amount : r.amount, r.applied, r.advance_left,
+      (r.lines || []).map(l => `${finPeriodLabel(l.period)} ${l.bill_type} ${l.amount}`).join(' | '), r.remarks || '']));
+}
+
+/* ---- One receipt ---- */
+async function openReceiptModal(id){
+  openModal('Receipt', finLoadingHtml(), `<button class="btn btn-ghost" id="rcCloseBtn">Close</button>`);
+  document.getElementById('rcCloseBtn').addEventListener('click', closeModal);
+  let r;
+  try { r = await api(`/api/receipts/${id}`); }
+  catch (err) { document.getElementById('modalBody').innerHTML = finErrorHtml(err); return; }
+  const refund = r.kind === 'refund';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="fin-receipt-head">
+      <div>
+        <div class="fin-receipt-no">${escapeHtml(r.receipt_no)} ${refund ? '<span class="fin-tag fin-tag-red">Refund</span>' : ''}</div>
+        <div class="fin-muted">${dateFmt(r.received_date)} · ${escapeHtml(r.payment_method || '')}${r.source === 'online' ? ' · Online' : ''}${r.source === 'migrated' ? ' · from older records' : ''}</div>
+        <div style="margin-top:6px;"><strong>${escapeHtml(r.tenant_name || '')}</strong> <span class="fin-muted">${escapeHtml(r.mobile || '')} · ${escapeHtml((r.shops || []).join(', '))}</span></div>
+      </div>
+      <div class="fin-receipt-amt ${refund ? 'fin-red' : ''}">${refund ? '−' : ''}${finMoney(r.amount)}</div>
+    </div>
+    ${refund ? `<div class="fin-note">Advance given back to the tenant.</div>` : `
+    <div class="table-wrap fin-inner-table" style="margin-top:12px;"><table>
+      <thead><tr><th>Month</th><th>Bill</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+        ${(r.lines || []).map(l => `<tr><td>${finPeriodLabel(l.period)}</td><td>${escapeHtml(l.bill_type)} <span class="fin-muted">#${l.bill_id}</span></td><td class="num">${finMoney(l.amount)}</td></tr>`).join('')}
+        ${r.advance_left > 0 ? `<tr><td colspan="2" class="fin-green">Kept as advance (unused)</td><td class="num fin-green">${finMoney(r.advance_left)}</td></tr>` : ''}
+        ${(r.amount - r.applied - r.advance_left) > 0.005 ? `<tr><td colspan="2" class="fin-muted">Advance already refunded</td><td class="num fin-muted">${finMoney(r.amount - r.applied - r.advance_left)}</td></tr>` : ''}
+      </tbody>
+      <tfoot><tr><td colspan="2"><strong>Total received</strong></td><td class="num"><strong>${finMoney(r.amount)}</strong></td></tr></tfoot>
+    </table></div>`}
+    ${r.remarks ? `<div class="fin-note">${escapeHtml(r.remarks)}</div>` : ''}
+    <div class="fin-note">Tenant's advance balance now: <strong>${finMoney(r.tenant_advance || 0)}</strong></div>`;
+  document.getElementById('modalFoot').innerHTML = `
+    <button class="btn btn-danger-ghost" id="rcDelBtn">Delete</button>
+    <button class="btn btn-ghost" id="rcEditBtn">Edit</button>
+    <button class="btn btn-ghost" id="rcPdfBtn">Print / PDF</button>
+    <button class="btn btn-primary" id="rcCloseBtn2">Close</button>`;
+  document.getElementById('rcCloseBtn2').addEventListener('click', closeModal);
+  document.getElementById('rcPdfBtn').addEventListener('click', () => downloadReceiptPdf(r));
+  document.getElementById('rcEditBtn').addEventListener('click', () => openEditReceiptModal(r));
+  document.getElementById('rcDelBtn').addEventListener('click', () => confirmDeleteReceipt(r));
+}
+
+async function downloadReceiptPdf(r){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'a5' });
+  let appName = 'Payment receipt';
+  try { if (typeof getSetting === 'function') appName = (await getSetting('app.name')) || appName; } catch (e) { /* keep default */ }
+  const refund = r.kind === 'refund';
+  doc.setFontSize(14); doc.text(String(appName), 32, 40);
+  doc.setFontSize(11); doc.text(refund ? 'REFUND' : 'PAYMENT RECEIPT', 32, 58);
+  doc.setFontSize(9);
+  doc.text(`Receipt no: ${r.receipt_no}`, 32, 78);
+  doc.text(`Date: ${dateFmt(r.received_date)}`, 32, 92);
+  doc.text(`Tenant: ${r.tenant_name || ''}   ${r.mobile || ''}`, 32, 106);
+  doc.text(`Shop(s): ${(r.shops || []).join(', ')}`, 32, 120);
+  doc.text(`Method: ${r.payment_method || ''}`, 32, 134);
+  doc.setFontSize(13);
+  doc.text(`${refund ? 'Amount refunded' : 'Amount received'}: ${finPdfMoney(r.amount)}`, 32, 156);
+  if (!refund){
+    const body = (r.lines || []).map(l => [finPeriodLabel(l.period), `${l.bill_type} #${l.bill_id}`, finNum(l.amount)]);
+    if (r.advance_left > 0) body.push(['', 'Kept as advance', finNum(r.advance_left)]);
+    doc.autoTable({
+      startY: 168, head: [['Month', 'Bill', 'Amount']], body,
+      foot: [['', 'Total', finNum(r.amount)]],
+      styles: { fontSize: 8.5, cellPadding: 3 }, headStyles: { fillColor: [58, 54, 46] },
+      footStyles: { fillColor: [240, 238, 232], textColor: 20 },
+      columnStyles: { 2: { halign: 'right' } }, margin: { left: 32, right: 32 },
+    });
+  }
+  const y = refund ? 180 : doc.lastAutoTable.finalY + 18;
+  doc.setFontSize(8.5);
+  if (r.remarks) doc.text(`Remarks: ${r.remarks}`, 32, y);
+  doc.text('This is a computer-generated receipt.', 32, y + 16);
+  doc.save(`${r.receipt_no}.pdf`);
+}
+
+function openEditReceiptModal(r){
+  const refund = r.kind === 'refund';
+  const dateVal = r.received_date ? r.received_date.slice(0, 10) : '';
+  openModal(`Edit ${refund ? 'refund' : 'receipt'} ${r.receipt_no}`, `
+    <div class="fin-note" style="margin-top:0;">
+      ${refund ? 'Changing a refund changes the tenant’s advance balance.' :
+        'Use this when the amount or date was entered wrongly. <strong>Lowering</strong> the amount takes money back from the newest bills first (they become unpaid again). <strong>Raising</strong> it pays more unpaid bills, oldest first; anything left is kept as advance.'}
+    </div>
+    <div class="form-grid">
+      <div class="field"><label for="erAmount">Amount (₹)</label><input id="erAmount" type="number" step="0.01" min="0.01" value="${Number(r.amount).toFixed(2)}"></div>
+      <div class="field"><label for="erDate">Date</label><input id="erDate" type="date" value="${dateVal}"></div>
+      <div class="field"><label for="erMethod">Method</label><input id="erMethod" value="${escapeHtml(r.payment_method || '')}"></div>
+      <div class="field"><label for="erRemarks">Remarks</label><input id="erRemarks" value="${escapeHtml(r.remarks || '')}" placeholder="Optional"></div>
+    </div>`, `
+    <button class="btn btn-ghost" id="cancelBtn">Cancel</button>
+    <button class="btn btn-primary" id="erSaveBtn">Save</button>`);
+  document.getElementById('cancelBtn').addEventListener('click', closeModal);
+  document.getElementById('erSaveBtn').addEventListener('click', async () => {
+    const amount = parseFloat(document.getElementById('erAmount').value);
+    if (isNaN(amount) || amount <= 0){ showToast('Enter a valid amount', 'error'); return; }
+    const d = document.getElementById('erDate').value;
+    const body = {
+      amount,
+      payment_method: document.getElementById('erMethod').value.trim() || undefined,
+      remarks: document.getElementById('erRemarks').value.trim(),
+    };
+    if (d && d !== dateVal) body.received_date = `${d}T${(r.received_date || 'T12:00:00').slice(11, 19) || '12:00:00'}`;
+    await withSavingState('erSaveBtn', async () => {
+      const res = await api(`/api/receipts/${r.id}`, { method: 'PUT', body });
+      state.loaded.bills = false; state.loaded.payments = false;
+      closeModal();
+      showToast(`${r.receipt_no} updated · advance now ${finMoney(res.tenant_advance)}`, 'success');
+      await renderView('billing');
+    });
+  });
+}
+
+function confirmDeleteReceipt(r){
+  const refund = r.kind === 'refund';
+  openModal(`Delete ${refund ? 'refund' : 'receipt'} ${r.receipt_no}`, `
+    <div class="confirm-body">
+      ${refund
+        ? `Delete this refund of <strong>${finMoney(r.amount)}</strong>? The money goes back into ${escapeHtml(r.tenant_name || 'the tenant')}'s advance and is used on their unpaid bills.`
+        : `Delete receipt <strong>${escapeHtml(r.receipt_no)}</strong> of <strong>${finMoney(r.amount)}</strong> from ${escapeHtml(r.tenant_name || 'this tenant')}? Use this only if the money was <strong>never received</strong>.
+           ${(r.lines || []).length ? `The ${r.lines.length} bill(s) it paid become unpaid again (any other advance the tenant has is used on them).` : ''}
+           This can't be undone.`}
+    </div>`, `
+    <button class="btn btn-ghost" id="cancelBtn">Cancel</button>
+    <button class="btn btn-danger-ghost" id="drcBtn">Delete</button>`);
+  document.getElementById('cancelBtn').addEventListener('click', closeModal);
+  document.getElementById('drcBtn').addEventListener('click', async () => {
+    await withSavingState('drcBtn', async () => {
+      await api(`/api/receipts/${r.id}`, { method: 'DELETE' });
+      state.loaded.bills = false; state.loaded.payments = false;
+      closeModal();
+      showToast(`${r.receipt_no} deleted`, 'success');
+      await renderView('billing');
+    }, 'Deleting…');
+  });
+}
+
+async function openRefundModal(userId){
+  await ensureLoaded('users', '/api/user');
+  const today = toDateInputValue(new Date());
+  openModal('Refund advance', `
+    <div class="fin-note" style="margin-top:0;">Give back money a tenant paid in advance (e.g. when they leave). Only their unused advance can be refunded.</div>
+    <div class="field"><label for="rfUser">Tenant</label><select id="rfUser">${finTenantOptions(userId || '')}</select></div>
+    <div class="fin-note" id="rfAdvance">${userId ? 'Checking advance…' : 'Choose a tenant to see their advance.'}</div>
+    <div class="form-grid">
+      <div class="field"><label for="rfAmount">Amount to refund (₹)</label><input id="rfAmount" type="number" step="0.01" min="0.01"></div>
+      <div class="field"><label for="rfDate">Date</label><input id="rfDate" type="date" value="${today}"></div>
+      <div class="field"><label for="rfMethod">Method</label><input id="rfMethod" value="Cash"></div>
+      <div class="field"><label for="rfRemarks">Remarks</label><input id="rfRemarks" placeholder="e.g. Tenant vacated"></div>
+    </div>`, `
+    <button class="btn btn-ghost" id="cancelBtn">Cancel</button>
+    <button class="btn btn-primary" id="rfSaveBtn" disabled>Refund</button>`);
+  document.getElementById('cancelBtn').addEventListener('click', closeModal);
+  let available = 0;
+  const load = async () => {
+    const uid = document.getElementById('rfUser').value;
+    const note = document.getElementById('rfAdvance');
+    const btn = document.getElementById('rfSaveBtn');
+    if (!uid){ note.textContent = 'Choose a tenant to see their advance.'; btn.disabled = true; return; }
+    try {
+      const a = await api(`/api/tenants/${uid}/advance`);
+      available = a.advance;
+      note.innerHTML = available > 0
+        ? `Advance available: <strong>${finMoney(available)}</strong>`
+        : `This tenant has <strong>no advance</strong> to refund.`;
+      document.getElementById('rfAmount').value = available > 0 ? available.toFixed(2) : '';
+      btn.disabled = !(available > 0);
+    } catch (err) { note.textContent = err.message; btn.disabled = true; }
+  };
+  document.getElementById('rfUser').addEventListener('change', load);
+  if (userId) load();
+  document.getElementById('rfSaveBtn').addEventListener('click', async () => {
+    const amount = parseFloat(document.getElementById('rfAmount').value);
+    if (isNaN(amount) || amount <= 0){ showToast('Enter a valid amount', 'error'); return; }
+    if (amount > available + 0.001){ showToast(`Only ${finMoney(available)} can be refunded`, 'error'); return; }
+    const d = document.getElementById('rfDate').value;
+    await withSavingState('rfSaveBtn', async () => {
+      const res = await api('/api/receipts/refund', { method: 'POST', body: {
+        user_id: Number(document.getElementById('rfUser').value), amount,
+        payment_method: document.getElementById('rfMethod').value.trim() || 'Cash',
+        received_date: d ? `${d}T12:00:00` : null,
+        remarks: document.getElementById('rfRemarks').value.trim() || null,
+      }});
+      closeModal();
+      showToast(`Refund ${res.receipt_no} saved · advance now ${finMoney(res.tenant_advance)}`, 'success');
+      await renderView('billing');
+    }, 'Saving…');
+  });
 }

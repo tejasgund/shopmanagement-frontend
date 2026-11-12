@@ -17,6 +17,8 @@ const tp = {
   meters: [],
   readings: [],
   deposits: [],
+  receipts: null,
+  advance: 0,
 };
 
 /* ================================================================
@@ -41,6 +43,10 @@ async function loadTenantData(){
       tp.meters   = home.meters   || [];
       tp.readings = home.readings || [];
       tp.deposits = home.deposits || [];
+      // Receipts (one per amount handed over) and the advance balance. null
+      // means an older backend: the "I paid" screen then groups payments itself.
+      tp.receipts = Array.isArray(home.receipts) ? home.receipts : null;
+      tp.advance  = Number(home.advance || 0);
       tp.publicSettings = home.settings || null;
       tp.loaded = true;
       if (home.settings?.app_name) document.title = home.settings.app_name;

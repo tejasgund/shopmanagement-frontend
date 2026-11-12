@@ -15,6 +15,7 @@ function renderHomeScreen(){
 
   return `
     ${homeAmountCardHtml(due, unpaid, overdue, next)}
+    ${homeAdvanceHtml()}
     ${homePendingByTypeHtml()}
     ${homeShopBlocksHtml()}
     ${homeRecentPaymentsHtml()}
@@ -322,10 +323,10 @@ function homeRecentPaymentsHtml(){
     ${groups.map(g => `
       <div class="tp-row">
         <div>
-          <div class="tp-row-title">${currency(g.total)}</div>
-          <div class="tp-row-sub">${dateFmt(g.date)}${g.method ? ' · ' + escapeHtml(g.method) : ''}</div>
+          <div class="tp-row-title">${g.refund ? t('pay.refunded') + ' ' : ''}${currency(g.total)}</div>
+          <div class="tp-row-sub">${dateFmt(g.date)}${g.method ? ' · ' + escapeHtml(g.method) : ''}${g.receiptNo ? ' · ' + escapeHtml(g.receiptNo) : ''}</div>
         </div>
-        <div class="tp-row-right"><span class="tp-tick">✓</span></div>
+        <div class="tp-row-right"><span class="tp-tick">${g.refund ? '↩' : '✓'}</span></div>
       </div>`).join('')}
   </div>`;
 }
@@ -404,3 +405,14 @@ document.addEventListener('click', (e) => {
   const dl = e.target.closest('[data-agr-download]');
   if (dl){ openTenantAgreementDoc(Number(dl.dataset.agrDownload), false); }
 });
+
+/* Money paid ahead and not yet used on a bill (services/receipts.py). */
+function homeAdvanceHtml(){
+  const adv = Number(tp.advance || 0);
+  if (adv <= 0.004) return '';
+  return `
+  <div class="tp-strip tp-strip-ok tp-advance-strip">
+    <span>${t('home.advanceLabel')}<small>${t('home.advanceSub')}</small></span>
+    <strong>${currency(adv)}</strong>
+  </div>`;
+}
