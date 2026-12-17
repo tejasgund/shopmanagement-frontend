@@ -258,6 +258,9 @@ function tpStartRazorpayPayment({ billId, amount, description, btnEl, errElId, o
         contact: tp.profile?.mobile || '',
       },
       theme: { color: '#2F6F4F' },
+      // Android app: lets Razorpay show UPI apps (GPay, PhonePe, Paytm…).
+      // The app opens them natively (mobile/native/UpiIntentPlugin.java).
+      ...((window.TMS_APP && window.TMS_APP.isNative) ? { webview_intent: true } : {}),
       handler: async function(response){
         btnEl.innerHTML = `<span class="tp-spinner"></span> ${t('pay.verifying')}`;
         try {
