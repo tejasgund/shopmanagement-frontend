@@ -250,11 +250,8 @@ async function applyBranding(){
     document.title = `${name} — Admin`;
     const wordmark = document.querySelector('.sidebar-mark .wordmark');
     if (wordmark){
-      // Keep the existing two-tone styling: first word plain, rest accented.
-      const parts = name.trim().split(/\s+/);
-      wordmark.innerHTML = parts.length > 1
-        ? `${escapeHtml(parts[0])} <span>${escapeHtml(parts.slice(1).join(' '))}</span>`
-        : escapeHtml(name);
+      // Name on the first line, tagline (or "Admin console") small underneath.
+      wordmark.innerHTML = `${escapeHtml(name)}<small>${escapeHtml(cfg.tagline || 'Admin console')}</small>`;
     }
     const stamp = document.querySelector('.sidebar-mark .stamp-mark');
     if (stamp) stamp.textContent = (name.trim()[0] || 'L').toUpperCase();

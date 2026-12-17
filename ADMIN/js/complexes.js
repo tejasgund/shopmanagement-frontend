@@ -27,7 +27,7 @@ async function complexesView(){
             <td>${escapeHtml(c.address)}</td>
             <td>${escapeHtml(c.description || '—')}</td>
             <td>${cShops.length > 0
-              ? `<button type="button" data-open-complex-shops="${c.id}" style="background:none; border:none; padding:0; color:var(--green-deep); font-weight:700; cursor:pointer; text-decoration:none; font-size:13px;">${cShops.length} shop${cShops.length!==1?'s':''} · ${occ} occupied</button>`
+              ? `<button type="button" data-open-complex-shops="${c.id}" style="background:none; border:none; padding:0; color:var(--primary-ink); font-weight:700; cursor:pointer; text-decoration:none; font-size:13px;">${cShops.length} shop${cShops.length!==1?'s':''} · ${occ} occupied</button>`
               : '<span style="color:var(--muted); font-size:13px;">No shops yet</span>'}</td>
             <td>${dateFmt(c.created_at)}</td>
             <td><div class="row-actions">

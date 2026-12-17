@@ -48,84 +48,128 @@ async function dashboardView(){
     return { ...c, totalShops: cShops.length, occupiedShops: cOccupied.length, availableShops: cAvailable.length, monthlyRent: cMonthlyRent, pendingRent: cPending };
   });
 
+  const tenantsCount = users.filter(u=>u.role==='tenant').length;
+  // Big KPI numbers read better without paise when the amount is whole.
+  const money = (n) => { const v = Number(n||0); return Number.isInteger(Math.round(v*100)/100) ? (window.__currencySymbol || '₹') + v.toLocaleString('en-IN') : currency(v); };
+  const billedTotal = collectedTotal + pendingTotal;
+  const collectedPct = billedTotal > 0 ? Math.round(collectedTotal * 100 / billedTotal) : 0;
+  const overdueAmt = overdueBills.reduce((s,b)=>s+Number(b.pending_amount||0),0);
+  const dueMonthAmt = dueThisMonthBills.reduce((s,b)=>s+Number(b.pending_amount||0),0);
+  const partialAmt = partialBills.reduce((s,b)=>s+Number(b.pending_amount||0),0);
+  const occupancyPct = shops.length ? Math.round(occupied * 100 / shops.length) : 0;
+  const hour = now.getHours();
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const adminName = (document.getElementById('sidebarUserName')?.textContent || 'Admin').trim();
+  const monthLabel = now.toLocaleDateString('en-IN', { month:'long', year:'numeric' });
+  const meterBadge = document.getElementById('meterBadge');
+  const pendingReadings = meterBadge && meterBadge.style.display !== 'none' ? Number(meterBadge.textContent) || 0 : 0;
+  const ico = {
+    rent:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>',
+    ok:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+    due:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+    shop:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18"/></svg>',
+    doc:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>',
+    bolt:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+    alert:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
+    check:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+    go:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
+    bldg:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg>',
+  };
+  const attention = [];
+  if (overdueBills.length) attention.push(`<button type="button" class="attn-row glance-card" data-glance="overdue"><span class="a-icon bad">${ico.alert}</span><span class="a-text">${overdueBills.length} overdue bill${overdueBills.length>1?'s':''} · ${currency(overdueAmt)}</span><span class="a-go">${ico.go}</span></button>`);
+  if (pendingReadings) attention.push(`<button type="button" class="attn-row" data-dash-go="meters"><span class="a-icon">${ico.bolt}</span><span class="a-text">${pendingReadings} meter reading${pendingReadings>1?'s':''} waiting for approval</span><span class="a-go">${ico.go}</span></button>`);
+  attention.push(`<button type="button" id="expiringAgreementsCard" class="attn-row"><span class="a-icon ${expiringSoon>0?'':'ok'}">${expiringSoon>0?ico.doc:ico.check}</span><span class="a-text">${expiringSoon>0 ? `${expiringSoon} agreement${expiringSoon>1?'s':''} ending in the next 30 days` : 'No agreements ending in the next 30 days'}</span><span class="a-go">${ico.go}</span></button>`);
+
   return `
-  <div class="stat-row">
-    <div class="card stat-card"><div class="label">Complexes</div><div class="value">${complexes.length}</div><div class="sub">properties managed</div></div>
-    <div class="card stat-card"><div class="label">Shops</div><div class="value">${shops.length}</div><div class="sub">${occupied} occupied · ${shops.length-occupied} available</div></div>
-    <div class="card stat-card"><div class="label">Tenants</div><div class="value">${users.filter(u=>u.role==='tenant').length}</div><div class="sub">${users.length} total users</div></div>
-    <div class="card stat-card accent-green"><div class="label">Monthly rent</div><div class="value mono">${currency(totalMonthlyRent)}</div><div class="sub">from occupied shops</div></div>
-    <div class="card stat-card accent-rust"><div class="label">Pending dues</div><div class="value mono">${currency(pendingTotal)}</div><div class="sub">${pendingBills.length} bills outstanding</div></div>
-    <div class="card stat-card accent-green"><div class="label">Collected</div><div class="value mono">${currency(collectedTotal)}</div><div class="sub">across all bills</div></div>
-    <!-- Expiring agreements — clickable, drills into the shop/tenant list -->
-    <button type="button" id="expiringAgreementsCard" class="card stat-card glance-card ${expiringSoon > 0 ? 'accent-rust' : 'accent-green'}" style="text-align:left; cursor:pointer;">
-      <div class="label">Agreements expiring in 30 days</div>
-      <div class="value">${expiringSoon}</div>
-      <div class="sub">${expiringSoon > 0 ? '⚠️ take action' : 'all clear'}</div>
-    </button>
+  <div class="dash-hello">
+    <div><h2>${greet}, ${escapeHtml(adminName)}</h2><p>${monthLabel} · ${complexes.length} complex${complexes.length===1?'':'es'} · ${tenantsCount} tenant${tenantsCount===1?'':'s'}</p></div>
   </div>
 
-  <h3 style="font-size:15.5px; margin:0 0 14px;">Billing at a glance</h3>
-  <div class="glance-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px; margin-bottom:24px;">
-    <button type="button" class="card stat-card glance-card" data-glance="overdue" style="text-align:left; cursor:pointer;">
-      <div class="label">Overdue</div><div class="value mono" style="color:var(--danger); font-size:22px;">${overdueBills.length}</div><div class="sub">${currency(overdueBills.reduce((s,b)=>s+Number(b.pending_amount||0),0))} at risk</div>
+  <div class="kpi-grid">
+    <div class="card kpi">
+      <div class="kpi-top"><span class="kpi-label">Monthly rent</span><span class="kpi-icon">${ico.rent}</span></div>
+      <div class="kpi-value">${money(totalMonthlyRent)}</div>
+      <div class="kpi-sub">from ${occupied} occupied shop${occupied===1?'':'s'}</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-top"><span class="kpi-label">Collected</span><span class="kpi-icon ok">${ico.ok}</span></div>
+      <div class="kpi-value" style="color:var(--success);">${money(collectedTotal)}</div>
+      <div class="meter ok" role="img" aria-label="${collectedPct}% of billed amount collected"><span style="width:${collectedPct}%"></span></div>
+      <div class="kpi-sub">${collectedPct}% of all billed</div>
+    </div>
+    <button type="button" class="card kpi glance-card" data-glance="outstanding">
+      <div class="kpi-top"><span class="kpi-label">Pending dues</span><span class="kpi-icon bad">${ico.due}</span></div>
+      <div class="kpi-value" style="color:${pendingTotal>0?'var(--danger)':'var(--success)'};">${money(pendingTotal)}</div>
+      <div class="kpi-sub">${pendingBills.length} bill${pendingBills.length===1?'':'s'} · ${usersWithPending} of ${tenantsCount} tenants</div>
     </button>
-    <button type="button" class="card stat-card glance-card" data-glance="due-this-month" style="text-align:left; cursor:pointer;">
-      <div class="label">Due this month</div><div class="value mono" style="font-size:22px;">${dueThisMonthBills.length}</div><div class="sub">${currency(dueThisMonthBills.reduce((s,b)=>s+Number(b.pending_amount||0),0))} expected</div>
-    </button>
-        <button type="button" class="card stat-card glance-card" data-glance="partial" style="text-align:left; cursor:pointer;">
-      <div class="label">Partially paid</div><div class="value mono" style="color:var(--partial); font-size:22px;">${partialBills.length}</div><div class="sub">in progress</div>
-    </button>
-    <button type="button" class="card stat-card glance-card" data-glance="paid" style="text-align:left; cursor:pointer;">
-      <div class="label">Paid</div><div class="value mono" style="color:var(--success); font-size:22px;">${paidBills.length}</div><div class="sub">settled in full</div>
-    </button>
-    <button type="button" class="card stat-card glance-card" data-glance="outstanding" style="text-align:left; cursor:pointer;">
-      <div class="label">Tenants with dues</div><div class="value mono" style="font-size:22px;">${usersWithPending}</div><div class="sub">of ${users.filter(u=>u.role==='tenant').length} tenants</div>
-    </button>
+    <div class="card kpi">
+      <div class="kpi-top"><span class="kpi-label">Shops occupied</span><span class="kpi-icon warn">${ico.shop}</span></div>
+      <div class="kpi-value">${occupied} <small>/ ${shops.length}</small></div>
+      <div class="meter" role="img" aria-label="${occupancyPct}% occupied"><span style="width:${occupancyPct}%"></span></div>
+      <div class="kpi-sub">${shops.length-occupied} available</div>
+    </div>
+  </div>
+
+  <div class="dash-cols">
+    <section class="card dash-main">
+      <div class="card-head"><h3>Recent bills</h3><button type="button" class="btn-link" data-dash-go="billing">Open finance →</button></div>
+      ${recentBills.length === 0 ? emptyStateHtml('No bills yet', 'Bills you raise will show up here.', emptyIcon()) : `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Bill</th><th>Tenant</th><th>Type</th><th class="num">Amount</th><th>Status</th><th>Due</th></tr></thead>
+          <tbody>
+            ${recentBills.map(b => {
+              const tenant = state.cache.users.find(u=>u.id===b.user_id);
+              return `<tr>
+                <td style="color:var(--muted);">#${b.id}</td>
+                <td>${tenant ? tenantLinkHtml(b.user_id, tenant.name) : ('User #'+b.user_id)}</td>
+                <td style="text-transform:capitalize;">${escapeHtml(b.bill_type)}</td>
+                <td class="num" style="font-weight:600;">${currency(b.amount)}</td>
+                <td>${stampHtml(b.status)}</td>
+                <td style="white-space:nowrap;">${dateFmt(b.due_date)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>`}
+    </section>
+
+    <div class="dash-side">
+      <section class="card">
+        <div class="card-head" style="padding-bottom:8px;"><h3>Billing at a glance</h3></div>
+        <div class="glance-list">
+          <button type="button" class="glance-row glance-card" data-glance="paid"><span class="dot" style="background:var(--success-dot);"></span><span class="g-label">Paid</span><span class="g-count">${paidBills.length}</span></button>
+          <button type="button" class="glance-row glance-card" data-glance="partial"><span class="dot" style="background:var(--warning-dot);"></span><span class="g-label">Partially paid <span class="g-amt">· ${currency(partialAmt)} left</span></span><span class="g-count">${partialBills.length}</span></button>
+          <button type="button" class="glance-row glance-card" data-glance="due-this-month"><span class="dot" style="background:var(--primary);"></span><span class="g-label">Due this month <span class="g-amt">· ${currency(dueMonthAmt)}</span></span><span class="g-count">${dueThisMonthBills.length}</span></button>
+          <button type="button" class="glance-row glance-card" data-glance="overdue"><span class="dot" style="background:var(--danger-dot);"></span><span class="g-label">Overdue <span class="g-amt">· ${currency(overdueAmt)}</span></span><span class="g-count">${overdueBills.length}</span></button>
+          <button type="button" class="glance-row glance-card" data-glance="outstanding"><span class="dot" style="background:var(--muted);"></span><span class="g-label">Tenants with dues</span><span class="g-count">${usersWithPending}</span></button>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-head" style="padding-bottom:8px;"><h3>Needs attention</h3></div>
+        <div class="attn-list">${attention.join('')}</div>
+      </section>
+    </div>
   </div>
 
   ${complexStats.length > 0 ? `
-  <h3 style="font-size:15.5px; margin:0 0 14px;">Complex overview</h3>
-  <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:14px; margin-bottom:24px;">
-    ${complexStats.map(c=>`
-    <button type="button" class="complex-stat-card" data-open-complex-shops="${c.id}" style="text-align:left; width:100%; cursor:pointer; font-family:inherit; color:inherit;" title="View ${escapeHtml(c.name)}'s shops">
-      <div class="c-name">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg>
-        ${escapeHtml(c.name)}
-      </div>
-      <div class="complex-stat-grid">
-        <div class="complex-stat-item"><div class="csi-val">${c.totalShops}</div><div class="csi-label">Total</div></div>
-        <div class="complex-stat-item accent-green"><div class="csi-val">${c.occupiedShops}</div><div class="csi-label">Occupied</div></div>
-        <div class="complex-stat-item"><div class="csi-val">${c.availableShops}</div><div class="csi-label">Available</div></div>
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line);">
-        <div><div style="font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; font-weight:600;">Monthly Rent</div><div style="font-family:var(--font-mono); font-weight:700; color:var(--green-deep); font-size:14px;">${currency(c.monthlyRent)}</div></div>
-        <div><div style="font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; font-weight:600;">Pending Rent</div><div style="font-family:var(--font-mono); font-weight:700; color:${c.pendingRent>0?'var(--rust)':'var(--success)'}; font-size:14px;">${currency(c.pendingRent)}</div></div>
-      </div>
-    </button>`).join('')}
-  </div>` : ''}
-
-  <div class="card">
-    <div class="card-pad" style="padding-bottom:0;"><h3 style="font-size:15.5px;">Recent bills</h3></div>
-    ${recentBills.length === 0 ? emptyStateHtml('No bills yet', 'Bills you raise will show up here.', emptyIcon()) : `
-    <div class="table-wrap" style="border:none; border-radius:0; box-shadow:none; margin-top:10px;">
-      <table>
-        <thead><tr><th>Bill</th><th>Tenant</th><th>Type</th><th class="num">Amount</th><th>Status</th><th>Due</th></tr></thead>
-        <tbody>
-          ${recentBills.map(b => {
-            const tenant = state.cache.users.find(u=>u.id===b.user_id);
-            return `<tr>
-              <td class="mono">#${b.id}</td>
-              <td>${tenant ? tenantLinkHtml(b.user_id, tenant.name) : ('User #'+b.user_id)}</td>
-              <td>${escapeHtml(b.bill_type)}</td>
-              <td class="num">${currency(b.amount)}</td>
-              <td>${stampHtml(b.status)}</td>
-              <td>${dateFmt(b.due_date)}</td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table>
-    </div>`}
-  </div>`;
+  <section class="card">
+    <div class="card-head"><h3>Complex overview</h3><button type="button" class="btn-link" data-dash-go="complexes">All complexes →</button></div>
+    <div class="complex-grid">
+    ${complexStats.map(c=>{
+      const occPct = c.totalShops ? Math.round(c.occupiedShops*100/c.totalShops) : 0;
+      return `
+      <button type="button" class="complex-stat-card" data-open-complex-shops="${c.id}" style="text-align:left; width:100%; cursor:pointer; font-family:inherit; color:inherit;" title="View ${escapeHtml(c.name)}'s shops">
+        <div class="c-name"><span class="kpi-icon" style="width:28px; height:28px; border-radius:8px;">${ico.bldg}</span>${escapeHtml(c.name)}</div>
+        <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-bottom:6px;"><span>${c.occupiedShops} of ${c.totalShops} occupied</span><span>${occPct}%</span></div>
+        <div class="meter"><span style="width:${occPct}%"></span></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
+          <div><div style="font-size:12px; color:var(--muted);">Monthly rent</div><div style="font-weight:700; font-size:14.5px;">${money(c.monthlyRent)}</div></div>
+          <div><div style="font-size:12px; color:var(--muted);">Pending</div><div style="font-weight:700; color:${c.pendingRent>0?'var(--danger)':'var(--success)'}; font-size:14.5px;">${money(c.pendingRent)}</div></div>
+        </div>
+      </button>`;}).join('')}
+    </div>
+  </section>` : ''}`;
 }
 
 function attachDashboardHandlers(){
@@ -136,6 +180,7 @@ function attachDashboardHandlers(){
     });
   });
   document.getElementById('expiringAgreementsCard')?.addEventListener('click', openExpiringAgreementsModal);
+  document.querySelectorAll('[data-dash-go]').forEach(btn => btn.addEventListener('click', () => navigateTo(btn.dataset.dashGo)));
   document.querySelectorAll('[data-open-complex-shops]').forEach(btn => btn.addEventListener('click', () => goToShopsForComplex(Number(btn.dataset.openComplexShops))));
 }
 
@@ -163,7 +208,7 @@ function openExpiringAgreementsModal(){
             ${rows.map(({shop:s}) => `<tr>
               <td class="mono">${escapeHtml(s.shop_number)}</td>
               <td>${escapeHtml(complexName(s.complex_id))}</td>
-              <td><a href="#" data-open-tenant="${s.assigned_to.id}" data-tenant-name="${escapeHtml(s.assigned_to.name)}" style="color:var(--green-deep); font-weight:600; text-decoration:none;">${escapeHtml(s.assigned_to.name)}</a></td>
+              <td><a href="#" data-open-tenant="${s.assigned_to.id}" data-tenant-name="${escapeHtml(s.assigned_to.name)}" style="color:var(--primary-ink); font-weight:600; text-decoration:none;">${escapeHtml(s.assigned_to.name)}</a></td>
               <td>${escapeHtml(s.assigned_to.mobile || '—')}</td>
               <td>${dateFmt(s.assigned_to.agreement_end_date)}</td>
               <td>${daysLeftHtml(s.assigned_to.agreement_end_date)}</td>

@@ -177,7 +177,7 @@ async function navigateTo(view){
   document.getElementById('viewTitle').textContent = meta.title;
   document.getElementById('viewCrumb').textContent = meta.crumb;
   const actionBtn = document.getElementById('primaryActionBtn');
-  if (meta.action){ actionBtn.style.display = 'inline-flex'; actionBtn.textContent = '+ ' + meta.action.replace(/^Add /,'').replace(/^Record /,''); }
+  if (meta.action){ actionBtn.style.display = 'inline-flex'; { const label = meta.action.replace(/^Add /,'').replace(/^Record /,''); actionBtn.textContent = '+ ' + label.charAt(0).toUpperCase() + label.slice(1); } }
   else { actionBtn.style.display = 'none'; }
   await renderView(view);
 }

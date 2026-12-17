@@ -205,7 +205,7 @@ function daysLeftHtml(endIso){
   if (days < 0) return `<span style="color:var(--rust); font-weight:700;">Expired ${Math.abs(days)}d ago</span>`;
   if (days === 0) return `<span style="color:var(--rust); font-weight:700;">Expires today</span>`;
   if (days <= 30) return `<span style="color:var(--rust); font-weight:600;">${days}d left</span>`;
-  if (days <= 90) return `<span style="color:#b8860b; font-weight:600;">${days}d left</span>`;
+  if (days <= 90) return `<span style="color:var(--warning); font-weight:600;">${days}d left</span>`;
   return `<span style="color:var(--success);">${days}d left</span>`;
 }
 
@@ -242,7 +242,7 @@ async function initAdminUser(){
    ================================================================ */
 function tenantLinkHtml(userId, name, extraStyle=''){
   if (!userId) return escapeHtml(name || '—');
-  return `<a href="#" data-tenant-link="${userId}" data-tenant-link-name="${escapeHtml(name||'')}" style="color:var(--green-deep); font-weight:600; text-decoration:none; ${extraStyle}">${escapeHtml(name || '—')}</a>`;
+  return `<a href="#" data-tenant-link="${userId}" data-tenant-link-name="${escapeHtml(name||'')}" style="color:var(--primary-ink); font-weight:600; text-decoration:none; ${extraStyle}">${escapeHtml(name || '—')}</a>`;
 }
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-tenant-link]');

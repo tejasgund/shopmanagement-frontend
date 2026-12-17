@@ -649,7 +649,7 @@ function renderBusinessOverviewHtml(rep, start, end){
             const link = waLink(d.mobile, d.user_name, d.total_pending);
             return `<tr>
             <td>${link ? `<input type="checkbox" class="defaulter-check" data-name="${escapeHtml(d.user_name||'')}" data-mobile="${escapeHtml(d.mobile||'')}" data-amount="${d.total_pending}">` : ''}</td>
-            <td>${d.user_id ? `<a href="#" data-defaulter-user="${d.user_id}" data-defaulter-name="${escapeHtml(d.user_name||'')}" style="color:var(--green-deep); font-weight:700; text-decoration:none;">${escapeHtml(d.user_name||'—')}</a>` : `<strong>${escapeHtml(d.user_name||'—')}</strong>`}</td>
+            <td>${d.user_id ? `<a href="#" data-defaulter-user="${d.user_id}" data-defaulter-name="${escapeHtml(d.user_name||'')}" style="color:var(--primary-ink); font-weight:700; text-decoration:none;">${escapeHtml(d.user_name||'—')}</a>` : `<strong>${escapeHtml(d.user_name||'—')}</strong>`}</td>
             <td class="mono">${escapeHtml(d.mobile||'—')}</td>
             <td class="num"><span style="color:var(--rust);font-weight:700;">${currency(d.total_pending)}</span></td>
             <td>${dateFmt(d.oldest_due_date)}</td>
