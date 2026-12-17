@@ -197,6 +197,7 @@ async function refreshCurrentView(showSpinner){
 }
 
 async function renderView(view){
+  if (view !== 'shops' && typeof closeShopDrawer === 'function') closeShopDrawer();
   const content = document.getElementById('viewContent');
   content.innerHTML = skeletonHtml();
   try {
