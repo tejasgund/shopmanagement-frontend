@@ -46,19 +46,19 @@ jobs:
       APP_VERSION: 1.0.${{ github.run_number }}
       SERVER_URL: ${{ github.event.inputs.server_url || vars.SERVER_URL || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      - uses: actions/setup-java@v4
+      # No Gradle cache here: the android/ project is created later in this job.
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
 
       - uses: android-actions/setup-android@v3
 
