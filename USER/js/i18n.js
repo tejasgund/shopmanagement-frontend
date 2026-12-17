@@ -174,6 +174,22 @@ const STRINGS = {
   'pay.multiHint':         { mr: 'तुमची एकापेक्षा जास्त बिले असतील, तर ही रक्कम आधी सर्वात जुन्या बिलाला लावली जाईल, आपोआप.',
                              en: "If you have more than one bill, this is applied to the oldest one first, automatically." },
 
+  /* ---- online rent discount ---- */
+  'disc.saveTitle':  { mr: 'ऑनलाइन भरा आणि वाचवा',  en: 'Pay online and save' },
+  'disc.off':        { mr: 'सूट',                 en: 'off' },
+  'disc.rule':       { mr: 'भाडे देय तारखेपर्यंत पूर्ण ऑनलाइन भरल्यास', en: 'when the full rent is paid online by the due date' },
+  'disc.lastDay':    { mr: 'शेवटची तारीख',        en: 'Last day' },
+  'disc.payNow':     { mr: 'आता भरा',            en: 'Pay now' },
+  'disc.insteadOf':  { mr: 'ऐवजी',               en: 'instead of' },
+  'disc.label':      { mr: 'ऑनलाइन सूट',          en: 'Online discount' },
+  'disc.amountDue':  { mr: 'बाकी रक्कम',          en: 'Amount due' },
+  'disc.fullOnly':   { mr: 'सूट फक्त ही पूर्ण रक्कम एकदम ऑनलाइन भरल्यावर मिळते. कमी रक्कम भरल्यास सूट मिळणार नाही.',
+                       en: 'The discount applies only when you pay this full amount online in one go. A smaller payment gets no discount.' },
+  'disc.maxIs':      { mr: 'सूटीसह जास्तीत जास्त रक्कम',  en: 'With the discount, the most you need to pay is' },
+  'disc.saveOnline': { mr: 'ऑनलाइन भरल्यास वाचवा',  en: 'Pay online & save' },
+  'disc.received':   { mr: 'ऑनलाइन सूट मिळाली',     en: 'Online discount received' },
+  'disc.nextTime':   { mr: 'भाडे ऑनलाइन भरा आणि सूट मिळवा:', en: 'Pay rent online and save:' },
+
   /* ---- payments ---- */
   'pay.youPaidIn':   { mr: 'या वर्षी भरले',    en: 'You paid in' },
   'pay.youPaid':     { mr: 'तुम्ही भरले',      en: 'You paid' },

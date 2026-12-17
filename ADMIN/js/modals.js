@@ -297,6 +297,13 @@ function renderUserForm(existing){
             Send WhatsApp messages to this tenant
           </label>
         </div>
+        <div class="field full" style="margin-top:-6px;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; text-transform:none; font-weight:600;">
+            <input type="checkbox" id="uDiscount" style="width:16px; height:16px; margin:0;" ${existing ? (existing.online_discount_enabled !== false ? 'checked' : '') : 'checked'}>
+            Gets the online rent payment discount
+          </label>
+          <div class="hint">Only matters when the discount is switched on in Settings → Online payment discount.</div>
+        </div>
       </div>
     </form>
   `, `
@@ -333,16 +340,17 @@ function renderUserForm(existing){
     }
     const whatsapp_number = waRaw ? waDigits : '';
     const notify_enabled = rentBillingVisible ? document.getElementById('uNotify').checked : true;
+    const online_discount_enabled = rentBillingVisible ? document.getElementById('uDiscount').checked : true;
 
     let body;
     if (isEdit){
       const is_active = document.getElementById('uActive').value === 'true';
-      body = { name, mobile, email, is_active, rent_bill_date, auto_rent_bill_enabled, whatsapp_number, notify_enabled };
+      body = { name, mobile, email, is_active, rent_bill_date, auto_rent_bill_enabled, whatsapp_number, notify_enabled, online_discount_enabled };
     } else {
       const password = document.getElementById('uPassword').value;
       const role = document.getElementById('uRole').value;
       if (!password || password.length < 4){ showFieldError('uPasswordErr','Password is required (min 4 chars)'); document.getElementById('uPassword').classList.add('invalid'); ok=false; }
-      body = { name, mobile, email, password, role, rent_bill_date, auto_rent_bill_enabled, whatsapp_number, notify_enabled };
+      body = { name, mobile, email, password, role, rent_bill_date, auto_rent_bill_enabled, whatsapp_number, notify_enabled, online_discount_enabled };
     }
     if (!ok) return;
 

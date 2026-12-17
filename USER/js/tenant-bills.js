@@ -181,6 +181,8 @@ function billCardHtml(b){
       <strong>${fee.is_settled ? t('bill.feeSettled') : currency(fee.pending_amount)}</strong>
     </div>` : ''}
 
+    ${tpBillDiscount(b.id) ? `<div class="tp-bill-disc">🎉 ${t('disc.saveOnline')} ${currency(tpBillDiscount(b.id).discount)}</div>` : ''}
+    ${Number(b.discount_amount || 0) > 0.004 ? `<div class="tp-bill-disc tp-bill-disc-done">✓ ${t('disc.received')} ${currency(b.discount_amount)}</div>` : ''}
     ${isLate
       ? `<div class="tp-bill-foot tp-bill-late">${t('bill.wasDue')} ${dateFmt(b.due_date)}</div>`
       : (pending > 0.004 && b.due_date
@@ -247,6 +249,7 @@ function openBillSheet(billId){
       : ''}
 
       <div class="tp-kv"><span>${t('bill.amount')}</span><strong>${currency(b.amount)}</strong></div>
+      ${Number(b.discount_amount || 0) > 0.004 ? `<div class="tp-kv tp-disc-line"><span>🎉 ${t('disc.received')}</span><strong>−${currency(b.discount_amount)}</strong></div>` : ''}
       <div class="tp-kv"><span>${t('bill.youPaid')}</span><strong>${currency(paid)}</strong></div>
       ${pending > 0.004 ? `<div class="tp-kv"><span>${t('bill.leftToPay')}</span><strong class="tp-red">${currency(pending)}</strong></div>` : ''}
       <div class="tp-kv"><span>${t('bill.date')}</span><strong>${dateFmt(b.bill_date)}</strong></div>
@@ -281,8 +284,10 @@ function openBillSheet(billId){
    ================================================================ */
 function payOnlineSectionHtml(b, pending){
   if (!(tp.publicSettings && tp.publicSettings.razorpay_enabled)) return '';
-  const maxPay = pending.toFixed(2);
+  const offer = tpBillDiscount(b.id);
+  const maxPay = (offer ? pending - offer.discount : pending).toFixed(2);
   return `
+  ${offer ? tpDiscountBreakdownHtml(pending, offer.discount) : ''}
   <div class="tp-pay-online">
     <label class="tp-field-label" for="tpPayAmount">${t('pay.amountLabel')}</label>
     <div class="tp-pay-row">
@@ -315,15 +320,18 @@ function startRazorpayPayment(billId){
     showFieldError('tpPayErr', t('pay.invalidAmount'));
     return;
   }
-  if (amount > pending + 0.004){
-    showFieldError('tpPayErr', t('pay.exceedsPending'));
+  const offer = tpBillDiscount(b.id);
+  const limit = offer ? pending - offer.discount : pending;
+  if (amount > limit + 0.004){
+    showFieldError('tpPayErr', offer ? `${t('disc.maxIs')} ${currency(limit)}` : t('pay.exceedsPending'));
     return;
   }
 
   tpStartRazorpayPayment({
     billId: b.id,
     amount,
-    description: `${billTypeLabel(b.bill_type)} — ${t('bill.number')} #${b.id}`,
+    description: `${billTypeLabel(b.bill_type)} — ${t('bill.number')} #${b.id}`
+      + (offer && Math.abs(amount - limit) < 0.005 ? ` (${t('disc.label')} ${currency(offer.discount)})` : ''),
     btnEl: document.getElementById('tpPayBtn'),
     errElId: 'tpPayErr',
     onDone: closeModal,

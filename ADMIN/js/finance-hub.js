@@ -209,7 +209,7 @@ function finBillsTableHtml(bills, opts = {}){
         ${opts.showMonth ? `<td>${b.bill_date ? FIN_MONTHS_SHORT[new Date(b.bill_date).getMonth()] : '—'}</td>` : ''}
         <td>${dateFmt(b.bill_date)}</td>
         <td>${b.due_date ? dateFmt(b.due_date) : '—'}</td>
-        <td class="num">${finMoney(b.payable)}</td>
+        <td class="num">${finMoney(b.payable)}${b.discount > 0 ? `<div class="fin-disc" title="Online payment discount — not money received">−${finMoney(b.discount)} online discount</div>` : ''}</td>
         <td class="num">${finZero(b.paid)}</td>
         <td class="num ${b.pending > 0 ? 'fin-red' : ''}">${finZero(b.pending)}</td>
         <td>${finPill(b.status, b.overdue)}</td>
@@ -358,6 +358,8 @@ function finRegisterSummaryHtml(){
       <div class="sub">Paid ahead by tenants · used on their next bills automatically</div></div>
     <div class="card stat-card ${s.older_due > 0 ? 'accent-rust' : ''}"><div class="label">Older dues</div><div class="value mono">${finMoney(s.older_due)}</div>
       <div class="sub">Unpaid from earlier months · total owed ${finMoney(s.total_owed)}</div></div>
+    ${s.discount > 0 ? `<div class="card stat-card"><div class="label">Online discounts given</div><div class="value mono" style="color:var(--primary-ink);">${finMoney(s.discount)}</div>
+      <div class="sub">Rent paid online on time · not counted as money received</div></div>` : ''}
   </div>
   ${s.rent_bill_missing_count ? `<div class="fin-warn">⚠ ${s.rent_bill_missing_count} assigned ${s.rent_bill_missing_count === 1 ? 'shop has' : 'shops have'} no rent bill for ${monthName}. <button type="button" class="btn btn-ghost btn-sm" id="finShowMissing">Show them</button></div>` : ''}`;
 }

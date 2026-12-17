@@ -108,6 +108,11 @@ function settingFieldHtml(s){
       <input type="checkbox" id="${id}" data-setting-key="${s.key}" data-setting-type="bool" ${s.value?'checked':''}>
       <span>${escapeHtml(s.label)}</span>
     </label>`;
+  } else if (Array.isArray(s.options) && s.options.length){
+    control = `<label for="${id}">${escapeHtml(s.label)}</label>
+      <select id="${id}" data-setting-key="${s.key}" data-setting-type="str">
+        ${s.options.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(s.value) === String(v) ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}
+      </select>`;
   } else if (s.type === 'int' || s.type === 'float'){
     control = `<label for="${id}">${escapeHtml(s.label)}</label>
       <input id="${id}" type="number" ${s.type==='float'?'step="0.1"':'step="1"'}

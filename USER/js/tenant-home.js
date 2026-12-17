@@ -14,12 +14,37 @@ function renderHomeScreen(){
   const next = tpNextDueBill();
 
   return `
+    ${homeDiscountBannerHtml()}
     ${homeAmountCardHtml(due, unpaid, overdue, next)}
     ${homeAdvanceHtml()}
     ${homePendingByTypeHtml()}
     ${homeShopBlocksHtml()}
     ${homeRecentPaymentsHtml()}
   `;
+}
+
+/* ---- Online rent discount banner ---- */
+function homeDiscountBannerHtml(){
+  if (!tpDiscountOn()) return '';
+  const o = tp.discountOffer;
+  const save = tpDiscountTotal();
+  if (save > 0.004){
+    const lastDay = (o.bills || []).map(b => b.due_date).filter(Boolean).sort()[0];
+    return `
+    <div class="tp-disc-banner">
+      <div class="tp-disc-icon" aria-hidden="true">🎉</div>
+      <div class="tp-disc-text">
+        <div class="tp-disc-title">${t('disc.saveTitle')} ${currency(save)}</div>
+        <div class="tp-disc-sub">${escapeHtml(tpDiscountRuleText())}${lastDay ? ` · ${t('disc.lastDay')} <strong>${dateFmt(lastDay)}</strong>` : ''}</div>
+        <div class="tp-disc-sub">${t('disc.payNow')} <strong>${currency(o.total_payable)}</strong> ${t('disc.insteadOf')} <s>${currency(o.total_pending)}</s></div>
+      </div>
+    </div>`;
+  }
+  return `
+    <div class="tp-disc-banner tp-disc-soft">
+      <div class="tp-disc-icon" aria-hidden="true">💡</div>
+      <div class="tp-disc-text"><div class="tp-disc-sub">${t('disc.nextTime')} <strong>${escapeHtml(tpDiscountRuleText())}</strong></div></div>
+    </div>`;
 }
 
 /* ================================================================
@@ -90,7 +115,9 @@ function homeAmountCardHtml(due, unpaid, overdue, next){
 function openPayTotalModal(){
   const due = tpTotalDue();
   if (due <= 0) return;
-  const maxPay = due.toFixed(2);
+  const disc = tpDiscountTotal();
+  const toPay = Math.max(0, due - disc);
+  const maxPay = (disc > 0.004 ? toPay : due).toFixed(2);
 
   openModal(t('pay.payBill'), `
     <div class="tp-sheet">
@@ -98,6 +125,7 @@ function openPayTotalModal(){
         <div class="tp-sheet-hero-label">${t('home.youOwe')}</div>
         <div class="tp-sheet-hero-value">${currency(due)}</div>
       </div>
+      ${disc > 0.004 ? tpDiscountBreakdownHtml(due, disc) : ''}
 
       <div class="tp-pay-online">
         <label class="tp-field-label" for="tpHomePayAmount">${t('pay.amountLabel')}</label>
@@ -123,15 +151,17 @@ function openPayTotalModal(){
       showFieldError('tpHomePayErr', t('pay.invalidAmount'));
       return;
     }
-    if (amount > currentDue + 0.004){
-      showFieldError('tpHomePayErr', t('pay.exceedsPending'));
+    const limit = disc > 0.004 ? currentDue - disc : currentDue;
+    if (amount > limit + 0.004){
+      showFieldError('tpHomePayErr', disc > 0.004 ? `${t('disc.maxIs')} ${currency(limit)}` : t('pay.exceedsPending'));
       return;
     }
 
     tpStartRazorpayPayment({
       billId: null,
       amount,
-      description: t('pay.totalDescription'),
+      description: disc > 0.004 && Math.abs(amount - limit) < 0.005
+        ? `${t('pay.totalDescription')} (${t('disc.label')} ${currency(disc)})` : t('pay.totalDescription'),
       btnEl: document.getElementById('tpHomePayBtn'),
       errElId: 'tpHomePayErr',
       onDone: closeModal,

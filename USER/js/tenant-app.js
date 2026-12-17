@@ -48,6 +48,7 @@ async function loadTenantData(){
       tp.receipts = Array.isArray(home.receipts) ? home.receipts : null;
       tp.advance  = Number(home.advance || 0);
       tp.publicSettings = home.settings || null;
+      tp.discountOffer = home.discount_offer || null;
       tp.loaded = true;
       if (home.settings?.app_name) document.title = home.settings.app_name;
       if (home.settings?.currency_symbol) window.__currencySymbol = home.settings.currency_symbol;
@@ -71,6 +72,7 @@ async function loadTenantData(){
     // name come from there instead of the constants in core.js.
     soft(api('/api/settings/public', { auth: false }), null),
   ]);
+  tp.discountOffer = await soft(api('/api/tenant/payments/discount-offer'), null);
 
   tp.profile  = profile;
   tp.shops    = shops || [];
@@ -91,6 +93,34 @@ async function loadTenantData(){
    DERIVED NUMBERS
    Worked out once here so every screen agrees on them.
    ================================================================ */
+/* ---- Online rent discount (worked out by the server: services/discount.py) ---- */
+function tpDiscountOn(){
+  const o = tp.discountOffer;
+  return !!(o && o.enabled && tp.publicSettings && tp.publicSettings.razorpay_enabled);
+}
+function tpBillDiscount(billId){
+  if (!tpDiscountOn()) return null;
+  return (tp.discountOffer.bills || []).find(x => x.bill_id === billId) || null;
+}
+function tpDiscountTotal(){
+  return tpDiscountOn() ? Number(tp.discountOffer.total_discount || 0) : 0;
+}
+function tpDiscountRuleText(){
+  const o = tp.discountOffer || {};
+  const v = o.type === 'fixed' ? currency(o.value) : `${Number(o.value)}%`;
+  return `${v} ${t('disc.off')} — ${t('disc.rule')}`;
+}
+/* Price block: struck original, discount, and what is paid now. */
+function tpDiscountBreakdownHtml(original, discount){
+  return `
+  <div class="tp-disc-box">
+    <div class="tp-kv"><span>${t('disc.amountDue')}</span><s>${currency(original)}</s></div>
+    <div class="tp-kv tp-disc-line"><span>🎉 ${t('disc.label')}</span><strong>−${currency(discount)}</strong></div>
+    <div class="tp-kv tp-disc-total"><span>${t('disc.payNow')}</span><strong>${currency(original - discount)}</strong></div>
+    <div class="tp-disc-note">${t('disc.fullOnly')}</div>
+  </div>`;
+}
+
 function tpUnpaidBills(){
   return tp.bills.filter(b => Number(b.pending_amount || 0) > 0.004);
 }

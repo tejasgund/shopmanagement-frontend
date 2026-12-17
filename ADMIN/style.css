@@ -1430,3 +1430,4 @@ body.drawer-open{ overflow:hidden; }
 .form-field input:focus, .form-field select:focus, .form-field textarea:focus{ border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-ring); outline:none; }
 .form-field input[type=file]{ font-size:13px; color:var(--muted); }
 .tile small.of{ font-size:13px; font-weight:500; color:var(--muted); }
+.fin-disc{ font-size:11.5px; color:var(--primary-ink); font-weight:600; white-space:nowrap; }
