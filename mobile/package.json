@@ -1,0 +1,24 @@
+{
+  "name": "shopmanagement-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android app for Shop & Tenant Management — wraps the existing web screens with Capacitor.",
+  "scripts": {
+    "prepare-www": "node scripts/prepare-www.mjs",
+    "sync": "npm run prepare-www && npx cap sync android",
+    "android:add": "npm run prepare-www && npx cap add android && node scripts/patch-android.mjs",
+    "assets": "npx capacitor-assets generate --android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}

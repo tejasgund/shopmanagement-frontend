@@ -7,7 +7,9 @@
 /* ================================================================
    CONFIG
    ================================================================ */
-const API_BASE_URL = ""; // relative — same origin; Apache proxies /api to the backend
+// Website: "" (same origin; Apache proxies /api to the backend).
+// Android app: the saved server address, set by mobile/src/app-shell.js.
+const API_BASE_URL = (typeof window !== "undefined" && window.TMS_API_BASE) || "";
 
 /* How tenants can pay you. Methods only — deliberately no UPI IDs or
    account numbers, so nothing sensitive lives in the frontend.

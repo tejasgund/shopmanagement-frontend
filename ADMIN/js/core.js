@@ -9,7 +9,9 @@
 /* ================================================================
    CONFIG — set your backend URL here
    ================================================================ */
-const API_BASE_URL = ""; // relative — same origin as this page; Apache proxies /api to the backend
+// Website: "" (same origin; Apache proxies /api to the backend).
+// Android app: the saved server address, set by mobile/src/app-shell.js.
+const API_BASE_URL = (typeof window !== "undefined" && window.TMS_API_BASE) || "";
 
 /* ================================================================
    STATE

@@ -1,0 +1,10 @@
+# Generated on every build — never commit these
+node_modules/
+www/
+android/
+ios/
+# Signing keys and passwords must never be committed
+*.jks
+*.keystore
+*.p12
+keystore*.txt

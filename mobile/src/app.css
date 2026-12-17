@@ -1,0 +1,23 @@
+/* ================================================================
+   mobile/src/app.css — app-only tweaks, loaded after each page's own
+   stylesheet in the Android app (never on the website).
+   The app draws behind the status bar and the gesture bar
+   (viewport-fit=cover), so top bars and bottom edges get the phone's
+   safe-area insets added. The tenant portal already does this itself.
+   ================================================================ */
+html.in-app{ -webkit-tap-highlight-color: transparent; }
+html.in-app body{ overscroll-behavior-y: none; }
+
+/* Login page */
+html.in-app .login-wrap{ padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+
+/* Admin */
+html.in-app #adminApp .topbar{ padding-top: calc(10px + env(safe-area-inset-top)); }
+html.in-app #adminApp .sidebar{ padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+html.in-app #adminApp .content{ padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+html.in-app .toast-stack{ bottom: calc(20px + env(safe-area-inset-bottom)); }
+html.in-app .drawer{ padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+html.in-app #adminApp ~ .modal-overlay, html.in-app .modal-overlay{ padding-top: max(20px, env(safe-area-inset-top)); }
+@media (max-width:560px){
+  html.in-app .modal-overlay{ padding-top: env(safe-area-inset-top); }
+}
