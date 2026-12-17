@@ -60,7 +60,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Default packages include 'tools', which Google no longer publishes →
+      # sdkmanager exits 1. Install only platform-tools; Gradle fetches the
+      # SDK platform / build-tools it needs (licenses are accepted here).
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Install
         run: npm ci --no-audit --no-fund
