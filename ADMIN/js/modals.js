@@ -285,6 +285,18 @@ function renderUserForm(existing){
             Auto-generate rent bill monthly
           </label>
         </div>
+        <div class="field">
+          <label for="uWhatsapp">WhatsApp number <span style="color:var(--muted); font-weight:400; text-transform:none;">(if different)</span></label>
+          <input id="uWhatsapp" inputmode="numeric" maxlength="15" placeholder="Same as mobile" value="${escapeHtml(existing?.whatsapp_number || '')}">
+          <div class="hint">Leave blank to use the mobile number.</div>
+          ${fieldErrorHtml('uWhatsappErr')}
+        </div>
+        <div class="field" style="display:flex; align-items:flex-end;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; text-transform:none; font-weight:600;">
+            <input type="checkbox" id="uNotify" style="width:16px; height:16px; accent-color:var(--green); margin:0;" ${existing ? (existing.notify_enabled !== false ? 'checked' : '') : 'checked'}>
+            Send WhatsApp messages to this tenant
+          </label>
+        </div>
       </div>
     </form>
   `, `
@@ -314,16 +326,23 @@ function renderUserForm(existing){
     if (rentBillingVisible && rentBillDateVal && (rent_bill_date < 1 || rent_bill_date > 28)){
       showToast('Rent bill date must be between 1 and 28', 'error'); ok=false;
     }
+    const waRaw = rentBillingVisible ? document.getElementById('uWhatsapp').value.trim() : '';
+    const waDigits = waRaw.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
+    if (waRaw && !/^[6-9][0-9]{9}$/.test(waDigits)){
+      showFieldError('uWhatsappErr', 'Enter a valid 10-digit mobile'); ok = false;
+    }
+    const whatsapp_number = waRaw ? waDigits : '';
+    const notify_enabled = rentBillingVisible ? document.getElementById('uNotify').checked : true;
 
     let body;
     if (isEdit){
       const is_active = document.getElementById('uActive').value === 'true';
-      body = { name, mobile, email, is_active, rent_bill_date, auto_rent_bill_enabled };
+      body = { name, mobile, email, is_active, rent_bill_date, auto_rent_bill_enabled, whatsapp_number, notify_enabled };
     } else {
       const password = document.getElementById('uPassword').value;
       const role = document.getElementById('uRole').value;
       if (!password || password.length < 4){ showFieldError('uPasswordErr','Password is required (min 4 chars)'); document.getElementById('uPassword').classList.add('invalid'); ok=false; }
-      body = { name, mobile, email, password, role, rent_bill_date, auto_rent_bill_enabled };
+      body = { name, mobile, email, password, role, rent_bill_date, auto_rent_bill_enabled, whatsapp_number, notify_enabled };
     }
     if (!ok) return;
 

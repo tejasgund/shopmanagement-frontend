@@ -191,6 +191,7 @@ function finWireActions(root, lookup){
     if (act === 'edit-receipt') return finWithReceipt(id, openEditReceiptModal);
     if (act === 'del-receipt') return finWithReceipt(id, confirmDeleteReceipt);
     if (act === 'refund') return openRefundModal(id || null);
+    if (act === 'wa-remind') return waOpenSendModal('overdue_reminder', [id]);
   }));
 }
 
@@ -443,6 +444,7 @@ function finRegisterRowHtml(r){
     <td class="fin-actions">
       ${r.total_owed > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-fin-act="pay-tenant" data-id="${r.user_id}" data-shop="${r.shop_id}" title="Record a payment — applied to the oldest bills first">+ Pay</button>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" data-fin-act="ledger" data-id="${r.user_id}" data-year="${f.year}" title="Open this tenant's ledger">Ledger</button>
+      ${r.total_owed > 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-fin-act="wa-remind" data-id="${r.user_id}" title="Send a WhatsApp payment reminder">WhatsApp</button>` : ''}
     </td>
   </tr>
   ${open ? `
@@ -691,11 +693,14 @@ function renderFinDefaultersTable(){
         <td class="fin-actions">
           <button type="button" class="btn btn-primary btn-sm" data-fin-act="pay-tenant" data-id="${r.user_id}" data-shop="${r.shops.length === 1 ? r.shops[0].id : ''}">+ Pay</button>
           <button type="button" class="btn btn-ghost btn-sm" data-fin-act="ledger" data-id="${r.user_id}">Ledger</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-fin-act="wa-remind" data-id="${r.user_id}" title="Send a WhatsApp payment reminder">WhatsApp</button>
         </td>
       </tr>`).join('')}
     </tbody>
-  </table></div>`;
+  </table></div>
+  <div class="wa-actions"><button type="button" class="btn btn-ghost" id="finDefWaAll">WhatsApp reminder to all ${rows.length} shown</button></div>`;
   finWireActions(el, { bill: () => null, payment: () => null });
+  document.getElementById('finDefWaAll')?.addEventListener('click', () => waOpenSendModal('overdue_reminder', rows.map(r => r.user_id)));
 }
 
 /* ================================================================
@@ -984,9 +989,11 @@ async function openReceiptModal(id){
     <button class="btn btn-danger-ghost" id="rcDelBtn">Delete</button>
     <button class="btn btn-ghost" id="rcEditBtn">Edit</button>
     <button class="btn btn-ghost" id="rcPdfBtn">Print / PDF</button>
+    ${refund ? '' : `<button class="btn btn-ghost" id="rcWaBtn">WhatsApp</button>`}
     <button class="btn btn-primary" id="rcCloseBtn2">Close</button>`;
   document.getElementById('rcCloseBtn2').addEventListener('click', closeModal);
   document.getElementById('rcPdfBtn').addEventListener('click', () => downloadReceiptPdf(r));
+  document.getElementById('rcWaBtn')?.addEventListener('click', () => waOpenSendModal(r.source === 'online' ? 'online_payment' : 'payment_received', [], r.id));
   document.getElementById('rcEditBtn').addEventListener('click', () => openEditReceiptModal(r));
   document.getElementById('rcDelBtn').addEventListener('click', () => confirmDeleteReceipt(r));
 }

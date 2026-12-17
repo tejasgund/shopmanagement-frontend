@@ -121,6 +121,7 @@ const viewMeta = {
   collectSubmeter: { title:'Collect Submeter', crumb:'Enter a reading and photo yourself, on behalf of a tenant who can\'t send one', action:null },
   reports:   { title:'Reports', crumb:'Occupancy, collections and outstanding dues', action:null },
   audit: { title:'Audit Log', crumb:'Every create, update, and delete action across the system', action:null },
+  whatsapp:  { title:'WhatsApp', crumb:'Messages to tenants through Fast2SMS: setup, message templates and history', action:null },
   settings:  { title:'Settings', crumb:'Rename the app, change wording, photo limits and billing behaviour', action:null },
 };
 
@@ -212,6 +213,7 @@ async function renderView(view){
       case 'reports': content.innerHTML = await reportsView(); attachReportsHandlers(); break;
       case 'audit': content.innerHTML = await auditView(); attachAuditHandlers(); break;
       case 'settings': content.innerHTML = await settingsView(); attachSettingsHandlers(); break;
+      case 'whatsapp': content.innerHTML = await whatsappView(); attachWhatsappHandlers(); break;
     }
     attachSearchFilter();
   } catch (err) {
