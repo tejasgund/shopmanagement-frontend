@@ -16,6 +16,7 @@
 const WA_GROUPS = [
   ['instant',  'Sent when it happens',  'घटना झाल्यावर लगेच'],
   ['reminder', 'Reminders (cron)',      'ठरलेल्या वेळी आठवण'],
+  ['announcement', 'Announcements',     'घोषणा'],
   ['admin',    'Alerts to admin',       'Admin साठी सूचना'],
 ];
 const WA_STATUS = {
@@ -454,7 +455,7 @@ async function renderWaLog(refetch){
     body.innerHTML = toolbar + finLoadingHtml();
     waWireLogToolbar();
     try {
-      const qs = new URLSearchParams({ page: w.logPage, limit: 50 });
+      const qs = new URLSearchParams({ page: w.logPage, limit: 50, channel: 'whatsapp,sms' });
       if (w.logStatus) qs.set('status', w.logStatus);
       if (w.logEvent) qs.set('event_key', w.logEvent);
       if (w.logQ.trim()) qs.set('search', w.logQ.trim());

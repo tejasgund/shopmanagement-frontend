@@ -121,6 +121,7 @@ const viewMeta = {
   collectSubmeter: { title:'Collect Submeter', crumb:'Enter a reading and photo yourself, on behalf of a tenant who can\'t send one', action:null },
   reports:   { title:'Reports', crumb:'Occupancy, collections and outstanding dues', action:null },
   audit: { title:'Audit Log', crumb:'Every create, update, and delete action across the system', action:null },
+  notifications: { title:'Notifications', crumb:'In-app bell, phone notifications and announcements to tenants', action:null },
   whatsapp:  { title:'WhatsApp', crumb:'Messages to tenants through Fast2SMS: setup, message templates and history', action:null },
   settings:  { title:'Settings', crumb:'Rename the app, change wording, photo limits and billing behaviour', action:null },
 };
@@ -164,6 +165,7 @@ document.querySelectorAll('.nav-item[data-view]').forEach(btn => {
 
 async function navigateTo(view){
   state.view = view;
+  if (typeof ntBellClose === 'function') ntBellClose();
   document.querySelectorAll('.nav-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   // If this view's sidebar group is collapsed, expand it so the active item is visible.
   const activeBtn = document.querySelector(`.nav-item[data-view="${view}"]`);
@@ -215,6 +217,7 @@ async function renderView(view){
       case 'audit': content.innerHTML = await auditView(); attachAuditHandlers(); break;
       case 'settings': content.innerHTML = await settingsView(); attachSettingsHandlers(); break;
       case 'whatsapp': content.innerHTML = await whatsappView(); attachWhatsappHandlers(); break;
+      case 'notifications': content.innerHTML = await notificationsView(); attachNotificationsHandlers(); break;
     }
     attachSearchFilter();
   } catch (err) {

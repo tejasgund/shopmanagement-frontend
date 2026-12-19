@@ -22,6 +22,11 @@ if (defaultServer && !/^https?:\/\/[^\s/]+/i.test(defaultServer)) {
   process.exit(1);
 }
 const version = process.env.APP_VERSION || pkg.version;
+// Phone notifications need Firebase's google-services.json inside the app.
+// GitHub writes it from the GOOGLE_SERVICES_JSON secret; locally, put the file
+// at mobile/google-services.json (never commit it). Without it the app is
+// built with notifications switched off (asking Firebase would crash it).
+const pushBuild = existsSync(join(mobile, 'google-services.json'));
 
 rmSync(www, { recursive: true, force: true });
 mkdirSync(www, { recursive: true });
@@ -41,7 +46,8 @@ copy('USER');
 
 const shell = readFileSync(join(mobile, 'src', 'app-shell.js'), 'utf8')
   .replace("'__TMS_DEFAULT_SERVER__'", JSON.stringify(defaultServer))
-  .replace("'__TMS_APP_VERSION__'", JSON.stringify(version));
+  .replace("'__TMS_APP_VERSION__'", JSON.stringify(version))
+  .replace("'__TMS_PUSH_BUILD__'", JSON.stringify(pushBuild ? 'yes' : 'no'));
 writeFileSync(join(www, 'app-shell.js'), shell);
 cpSync(join(mobile, 'src', 'app.css'), join(www, 'app.css'));
 
@@ -57,4 +63,4 @@ inject('index.html', '');
 inject('ADMIN/index.html', '../');
 inject('USER/index.html', '../');
 
-console.log(`www ready · version ${version} · default server ${defaultServer || '(asked on first open)'}`);
+console.log(`www ready · version ${version} · default server ${defaultServer || '(asked on first open)'} · phone notifications ${pushBuild ? 'ON' : 'off (no google-services.json)'}`);

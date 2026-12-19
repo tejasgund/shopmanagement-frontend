@@ -13,12 +13,18 @@
         phone's share sheet (save to Files/Drive, WhatsApp, open in a
         PDF viewer) instead of a browser download, which an app can't do.
      4. Status bar icons follow the app's light / dark theme.
+     5. Phone notifications (Firebase push): after sign-in the phone is
+        registered with the server; a tapped notification opens the
+        right screen. Only in builds made with google-services.json
+        (prepare-www.mjs sets PUSH_BUILD) — without it, asking Firebase
+        for a token would crash the app.
    ================================================================ */
 (function () {
   'use strict';
   var SERVER_KEY = 'tms_server_url';
   var DEFAULT_SERVER = '__TMS_DEFAULT_SERVER__';   // filled in by prepare-www.mjs (may be empty)
   var APP_VERSION = '__TMS_APP_VERSION__';
+  var PUSH_BUILD = '__TMS_PUSH_BUILD__' === 'yes';   // filled in by prepare-www.mjs
   if (DEFAULT_SERVER.indexOf('__TMS_') === 0) DEFAULT_SERVER = '';
   if (APP_VERSION.indexOf('__TMS_') === 0) APP_VERSION = 'dev';
 
@@ -36,7 +42,8 @@
 
   // Read by API_BASE_URL in index.html, ADMIN/js/core.js and USER/js/core.js.
   window.TMS_API_BASE = getServer();
-  window.TMS_APP = { isNative: isNative, version: APP_VERSION, getServer: getServer, setServer: setServer };
+  window.TMS_APP = { isNative: isNative, version: APP_VERSION, getServer: getServer, setServer: setServer,
+                     pushToken: null, takePushOpen: takePushOpen };
   document.documentElement.classList.add('in-app');
 
   var path = location.pathname;
@@ -283,6 +290,64 @@
     try { SB.setStyle({ style: dark ? 'DARK' : 'LIGHT' }); } catch (e) {}
   }
 
+  /* ---------------- 5. Phone notifications ---------------- */
+  var PUSH_OPEN_KEY = 'tms_push_open';
+  // What a tapped notification asked to open; read once by the Admin / Tenant page.
+  function takePushOpen(){
+    var v = null;
+    try { v = JSON.parse(localStorage.getItem(PUSH_OPEN_KEY) || 'null'); localStorage.removeItem(PUSH_OPEN_KEY); } catch (e) {}
+    if (v && v.at && Date.now() - v.at > 10 * 60 * 1000) v = null;     // stale
+    return v;
+  }
+  function sendTokenToServer(token){
+    var auth = null;
+    try { auth = localStorage.getItem('tms_token'); } catch (e) {}
+    if (!auth || !getServer()) return;
+    var lang = 'mr';
+    try { lang = localStorage.getItem('tms_lang') || (/\/ADMIN\//.test(path) ? 'en' : 'mr'); } catch (e) {}
+    fetch(getServer() + '/api/me/devices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth },
+      body: JSON.stringify({ token: token, platform: 'android', app_version: String(APP_VERSION).slice(0, 20),
+                             language: lang === 'en' ? 'en' : 'mr' }),
+    }).catch(function(){});
+  }
+  function setupPush(){
+    var P = plugin('PushNotifications');
+    if (!P || !PUSH_BUILD) return;
+    try { window.TMS_APP.pushToken = localStorage.getItem('tms_push_token') || null; } catch (e) {}
+    P.addListener('registration', function (t){
+      window.TMS_APP.pushToken = t.value;
+      try { localStorage.setItem('tms_push_token', t.value); } catch (e) {}
+      sendTokenToServer(t.value);
+    });
+    P.addListener('registrationError', function (e){ console.warn('Push registration failed', e); });
+    // Arrived while the app is open: refresh the 🔔 and show a short message.
+    P.addListener('pushNotificationReceived', function (n){
+      window.dispatchEvent(new CustomEvent('tms:push', { detail: n }));
+      if (n && n.title && typeof window.showToast === 'function'){
+        try { window.showToast(n.title + (n.body ? ' — ' + n.body : ''), 'default'); } catch (e) {}
+      }
+    });
+    // Tapped in the phone's notification list.
+    P.addListener('pushNotificationActionPerformed', function (a){
+      var d = (a && a.notification && a.notification.data) || {};
+      var open = { link: d.link || '', id: d.notification_id || '', at: Date.now() };
+      try { localStorage.setItem(PUSH_OPEN_KEY, JSON.stringify(open)); } catch (e) {}
+      window.dispatchEvent(new CustomEvent('tms:push-open', { detail: open }));
+    });
+    if (!inSubApp) return;              // only ask after sign-in, on the Admin / Tenant pages
+    try {
+      if (P.createChannel) P.createChannel({ id: 'general', name: 'Notifications', description: 'Bills, payments and reminders',
+                                             importance: 4, visibility: 1, vibration: true }).catch(function(){});
+    } catch (e) {}
+    P.checkPermissions().then(function (p){
+      return p.receive === 'prompt' || p.receive === 'prompt-with-rationale' ? P.requestPermissions() : p;
+    }).then(function (p){
+      if (p.receive === 'granted') return P.register();
+    }).catch(function (e){ console.warn('Push permission', e); });
+  }
+
   /* ---------------- start ---------------- */
   if (isNative) installFileHooks();
   function onReady(){
@@ -294,6 +359,7 @@
       try { new MutationObserver(syncBars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) {}
       var App = plugin('App');
       if (App && App.addListener) App.addListener('backButton', function (ev){ handleBack(ev && ev.canGoBack); });
+      try { setupPush(); } catch (e) { console.warn('Push setup failed', e); }
       var Splash = plugin('SplashScreen');
       if (Splash && Splash.hide) setTimeout(function(){ try { Splash.hide(); } catch (e) {} }, 150);
     }

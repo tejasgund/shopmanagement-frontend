@@ -7,8 +7,11 @@
 //     number, so every APK installs as an update), versionName from
 //     env APP_VERSION or package.json;
 //   • UPI: native/UpiIntentPlugin.java is copied in and registered in
-//     MainActivity, so Razorpay can open GPay / PhonePe / Paytm.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+//     MainActivity, so Razorpay can open GPay / PhonePe / Paytm;
+//   • phone notifications: google-services.json (if present in mobile/) is
+//     copied into android/app, plus a white bell icon, the brand colour and
+//     the "general" channel as Firebase's defaults.
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -56,4 +59,32 @@ if (!main.includes('registerPlugin(UpiIntentPlugin.class)')) {
   writeFileSync(mainActivityPath, main);
 }
 
-console.log(`android patched · versionCode ${versionCode} · versionName ${versionName} · camera permission ${manifest.includes('android.permission.CAMERA') ? 'on' : 'MISSING'} · UPI plugin registered`);
+// Phone notifications (Firebase)
+const gsSrc = join(mobile, 'google-services.json');
+const push = existsSync(gsSrc);
+if (push) copyFileSync(gsSrc, join(mobile, 'android/app/google-services.json'));
+const res = join(mobile, 'android/app/src/main/res');
+mkdirSync(join(res, 'drawable'), { recursive: true });
+mkdirSync(join(res, 'values'), { recursive: true });
+writeFileSync(join(res, 'drawable/ic_stat_notify.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#FFFFFFFF"
+      android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z"/>
+</vector>
+`);
+writeFileSync(join(res, 'values/notify_colors.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="notify_accent">#4F46E5</color></resources>
+`);
+manifest = readFileSync(manifestPath, 'utf8');
+if (!manifest.includes('default_notification_icon')) {
+  const meta = [
+    '<meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_notify" />',
+    '<meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notify_accent" />',
+    '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="general" />',
+  ];
+  manifest = manifest.replace(/(<application[^>]*>)/, `$1\n        ${meta.join('\n        ')}`);
+  writeFileSync(manifestPath, manifest);
+}
+
+console.log(`android patched · versionCode ${versionCode} · versionName ${versionName} · camera permission ${manifest.includes('android.permission.CAMERA') ? 'on' : 'MISSING'} · UPI plugin registered · notifications ${push ? 'ON (google-services.json copied)' : 'off'}`);

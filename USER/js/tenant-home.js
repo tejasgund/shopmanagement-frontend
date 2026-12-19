@@ -14,6 +14,7 @@ function renderHomeScreen(){
   const next = tpNextDueBill();
 
   return `
+    ${typeof homeAnnouncementHtml === 'function' ? homeAnnouncementHtml() : ''}
     ${homeDiscountBannerHtml()}
     ${homeAmountCardHtml(due, unpaid, overdue, next)}
     ${homeAdvanceHtml()}

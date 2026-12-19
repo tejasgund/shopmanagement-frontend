@@ -327,6 +327,25 @@ const STRINGS = {
   'more.language':    { mr: 'भाषा',            en: 'Language' },
   'more.signOut':     { mr: 'बाहेर पडा',       en: 'Sign out' },
 
+  /* ---- notifications (tenant-notify.js) ---- */
+  'nt.title':         { mr: 'सूचना',            en: 'Notifications' },
+  'nt.readAll':       { mr: 'सर्व वाचले',        en: 'Mark all read' },
+  'nt.empty':         { mr: 'सध्या कोणतीही सूचना नाही', en: 'No notifications yet' },
+  'nt.emptySub':      { mr: 'नवीन बिल, पावती आणि ऑफिसच्या घोषणा इथे दिसतील.',
+                        en: 'New bills, receipts and messages from the office appear here.' },
+  'nt.older':         { mr: 'जुन्या सूचना दाखवा', en: 'Show older' },
+  'nt.fromOffice':    { mr: 'ऑफिसकडून घोषणा',    en: 'From the office' },
+  'nt.gotIt':         { mr: 'ठीक आहे',           en: 'Got it' },
+  'nt.prefs':         { mr: 'सूचना',            en: 'Notifications' },
+  'nt.prefPush':      { mr: 'फोनवर आठवण',        en: 'Reminders on my phone' },
+  'nt.prefPushSub':   { mr: 'भरण्याची तारीख, थकबाकी, मीटर रीडिंगची आठवण',
+                        en: 'Due date, overdue and meter reading reminders' },
+  'nt.prefWa':        { mr: 'WhatsApp वर आठवण',  en: 'Reminders on WhatsApp' },
+  'nt.prefWaSub':     { mr: 'तीच आठवण WhatsApp संदेशाने', en: 'The same reminders as WhatsApp messages' },
+  'nt.prefAlways':    { mr: 'नवीन बिल आणि पावतीच्या सूचना नेहमी येतील.',
+                        en: 'New bills and receipts always reach you.' },
+  'nt.saved':         { mr: 'जतन केले',          en: 'Saved' },
+
   /* ---- common ---- */
   'common.close':     { mr: 'बंद करा',         en: 'Close' },
   'common.cancel':    { mr: 'रद्द करा',        en: 'Cancel' },

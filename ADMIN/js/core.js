@@ -218,9 +218,22 @@ function daysLeftHtml(endIso){
    guard script in <head> already confirmed a valid admin session)
    ================================================================ */
 function logout(){
-  localStorage.removeItem('tms_token');
-  localStorage.removeItem('tms_role');
-  window.location.href = '../index.html';
+  const leave = () => {
+    localStorage.removeItem('tms_token');
+    localStorage.removeItem('tms_role');
+    window.location.href = '../index.html';
+  };
+  // Android app: stop this phone getting the signed-out user's notifications.
+  const pushToken = window.TMS_APP && window.TMS_APP.pushToken;
+  if (pushToken && state.token){
+    setTimeout(leave, 2500);
+    fetch(`${API_BASE_URL}/api/me/devices/remove`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.token}` },
+      body: JSON.stringify({ token: pushToken }),
+    }).catch(() => {}).finally(leave);
+    return;
+  }
+  leave();
 }
 
 document.getElementById('logoutBtn').addEventListener('click', logout);

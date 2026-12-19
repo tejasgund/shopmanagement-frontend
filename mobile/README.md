@@ -76,6 +76,31 @@ Push to `main` (any change in `ADMIN/`, `USER/`, `index.html`, `root.css` or
 
 To update: install the new APK the same way — the app keeps the login.
 
+## Phone notifications (Firebase, free)
+
+The app can show notifications on the phone (new bill, payment received,
+reminders, announcements) even when it is closed. This needs a free Firebase
+project, set up once:
+
+1. **console.firebase.google.com** → *Add project* (any name; Analytics not needed).
+2. *Add app → Android*, package name `com.tejasgund.shopmanagement` →
+   download **google-services.json**.
+3. GitHub → this repo → *Settings → Secrets and variables → Actions* →
+   *New repository secret* `GOOGLE_SERVICES_JSON` → paste the whole file.
+4. Build the APK again (section 2) and install it. The build log says
+   "Firebase project …" when the secret was found.
+5. Firebase → ⚙ *Project settings → Service accounts → Generate new private
+   key*. In the admin website: **Notifications → Phone setup**, paste that
+   file, switch on, *Save*.
+6. Open the app, sign in, allow notifications, then press *Send a test to my
+   phone* on the same screen.
+
+The two Firebase files are different: `google-services.json` goes **into the
+app** (GitHub secret, it is not secret-secret but keep it out of git); the
+*private key* stays **on the server** (pasted in the admin screen, never in git).
+Without the GitHub secret the app still builds and works — just without phone
+notifications (the 🔔 inside the app works either way).
+
 ## 4. Play Store (later)
 
 1. Create a Google Play developer account (one-time US$25).

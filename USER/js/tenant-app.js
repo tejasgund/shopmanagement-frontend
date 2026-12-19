@@ -169,6 +169,7 @@ function switchTab(tab){
   window.scrollTo(0, 0);
 
   // Each screen wires up its own buttons after it renders.
+  if (tab === 'home' && typeof attachAnnouncementHandlers === 'function') attachAnnouncementHandlers();
   ({
     home:     attachHomeHandlers,
     bills:    attachBillsHandlers,
@@ -194,6 +195,7 @@ function applyStaticLabels(){
   });
   document.getElementById('tenantRefreshBtn')?.setAttribute('title', t('action.refresh'));
   document.getElementById('tenantMoreBtn')?.setAttribute('title', t('action.more'));
+  document.getElementById('tenantBellBtn')?.setAttribute('title', t('nt.title'));
   const hello = document.getElementById('tenantHello');
   if (hello) hello.textContent = greetingWord();
 }
@@ -223,7 +225,7 @@ async function refreshTenantPortal(showToastOnDone){
   const btn = document.getElementById('tenantRefreshBtn');
   btn?.classList.add('spinning');
   try {
-    await loadTenantData();
+    await Promise.all([loadTenantData(), tpnLoadAnnouncement()]);
     switchTab(tp.tab);
     if (showToastOnDone) showToast('Updated', 'success');
   } catch (err) {
@@ -241,7 +243,7 @@ async function refreshTenantPortal(showToastOnDone){
   main.innerHTML = tpLoadingHtml();
 
   try {
-    await loadTenantData();
+    await Promise.all([loadTenantData(), tpnLoadAnnouncement()]);
   } catch (err) {
     main.innerHTML = `
       <div class="tp-error">
@@ -264,4 +266,6 @@ async function refreshTenantPortal(showToastOnDone){
     btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
   document.getElementById('tenantRefreshBtn').addEventListener('click', () => refreshTenantPortal(true));
   document.getElementById('tenantMoreBtn').addEventListener('click', openMoreSheet);
+  initTenantNotifications();
+  tpnHandleLaunchLink();
 })();

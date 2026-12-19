@@ -8,3 +8,5 @@ ios/
 *.keystore
 *.p12
 keystore*.txt
+# Firebase app config: comes from the GOOGLE_SERVICES_JSON secret on GitHub
+google-services.json

@@ -70,6 +70,24 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # Phone notifications: Firebase's google-services.json from the
+      # GOOGLE_SERVICES_JSON secret (the whole file, or base64 of it).
+      # Without the secret the app is built with notifications off.
+      - name: Firebase config (phone notifications)
+        env:
+          GS_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "${GS_JSON}" ]; then
+            if printf '%s' "${GS_JSON}" | head -c 1 | grep -q '{'; then
+              printf '%s' "${GS_JSON}" > google-services.json
+            else
+              printf '%s' "${GS_JSON}" | base64 --decode > google-services.json
+            fi
+            node -e "const j=require('./google-services.json'); const ok=(j.client||[]).some(c=>c.client_info?.android_client_info?.package_name==='com.tejasgund.shopmanagement'); if(!ok){console.error('google-services.json has no Android app with package com.tejasgund.shopmanagement'); process.exit(1)} console.log('Firebase project', j.project_info.project_id)"
+          else
+            echo "::notice::No GOOGLE_SERVICES_JSON secret — building without phone notifications."
+          fi
+
       - name: Prepare the app's web files
         run: node scripts/prepare-www.mjs
 

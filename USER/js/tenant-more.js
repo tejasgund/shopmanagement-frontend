@@ -20,6 +20,8 @@ function openMoreSheet(){
         <button type="button" class="tp-lang ${getLang()==='en'?'active':''}" data-set-lang="en">English</button>
       </div>
 
+      ${tpnPrefsHtml()}
+
       <div class="tp-sheet-sub">${t('home.howToPay')}</div>
       <div class="tp-pay-line">${escapeHtml(paymentMethodsText())}</div>
       <div class="tp-sheet-hint">${t('more.payNote')}</div>
@@ -67,12 +69,14 @@ function openMoreSheet(){
     btn.addEventListener('click', () => {
       if (btn.dataset.setLang === getLang()) return;
       setLang(btn.dataset.setLang);
+      tpnSaveLanguage(btn.dataset.setLang);
       closeModal();
       applyStaticLabels();
       switchTab(tp.tab);
       openMoreSheet();
     }));
   document.getElementById('tpSignOutBtn').addEventListener('click', logout);
+  attachPrefsHandlers();
   document.getElementById('tpStatementBtn').addEventListener('click', downloadTenantStatement);
 }
 
