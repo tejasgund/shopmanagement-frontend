@@ -55,6 +55,8 @@ function openMoreSheet(){
         ${t('more.download')}
       </button>
 
+      <div id="tpAppBox"></div>
+
       <button class="tp-btn tp-btn-danger tp-btn-block" id="tpSignOutBtn" style="margin-top:22px;">
         ${t('more.signOut')}
       </button>
@@ -77,6 +79,7 @@ function openMoreSheet(){
     }));
   document.getElementById('tpSignOutBtn').addEventListener('click', logout);
   attachPrefsHandlers();
+  fillAppBox();
   document.getElementById('tpStatementBtn').addEventListener('click', downloadTenantStatement);
 }
 
@@ -187,4 +190,39 @@ function downloadTenantStatement(){
 
   doc.save(`statement-${(tp.profile?.name || 'me').replace(/\s+/g, '_')}.pdf`);
   showToast('Statement downloaded', 'success');
+}
+
+/* ================================================================
+   ANDROID APP — download link on the website; in the app, its version
+   and an Update button when a newer one exists (GET /api/app/latest).
+   ================================================================ */
+function tpVersionNewer(a, b){                 // is version a newer than b?
+  const pa = String(a || '').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '').split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++){
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  }
+  return false;
+}
+
+async function fillAppBox(){
+  const box = document.getElementById('tpAppBox');
+  if (!box) return;
+  let a = null;
+  try { a = await api('/api/app/latest', { auth: false }); } catch (e) { a = null; }
+  const inApp = !!(window.TMS_APP && window.TMS_APP.isNative);
+  const mine = inApp ? window.TMS_APP.version : null;
+  if (!document.getElementById('tpAppBox')) return;            // sheet closed meanwhile
+  if (!inApp && !(a && a.available)) return;
+  const newer = a && a.available && inApp && tpVersionNewer(a.version, mine);
+  box.innerHTML = `
+    <div class="tp-sheet-sub">${t('app.title')}</div>
+    ${inApp ? `<div class="tp-kv"><span>${t('app.yourVersion')}</span><strong>${escapeHtml(mine || '—')}</strong></div>` : ''}
+    ${a && a.available ? `<div class="tp-kv"><span>${t('app.latest')}</span><strong>${escapeHtml(a.version)}</strong></div>` : ''}
+    ${!inApp ? `<a class="tp-btn tp-btn-ghost tp-btn-block" href="${escapeHtml(a.url)}" rel="noopener">📱 ${t('app.download')}${a.size_mb ? ` · ${a.size_mb} MB` : ''}</a>
+      <div class="tp-sheet-hint">${t('app.installHint')}</div>` : ''}
+    ${newer ? `<button type="button" class="tp-btn tp-btn-primary tp-btn-block" id="tpAppUpdate">⬇ ${t('app.update')} ${escapeHtml(a.version)}</button>
+      <div class="tp-sheet-hint">${t('app.updateHint')}</div>` : ''}
+    ${inApp && a && a.available && !newer ? `<div class="tp-sheet-hint">✓ ${t('app.upToDate')}</div>` : ''}`;
+  document.getElementById('tpAppUpdate')?.addEventListener('click', () => window.open(a.url, '_blank'));
 }

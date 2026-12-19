@@ -346,6 +346,18 @@ const STRINGS = {
                         en: 'New bills and receipts always reach you.' },
   'nt.saved':         { mr: 'जतन केले',          en: 'Saved' },
 
+  /* ---- Android app (tenant-more.js, app-shell.js) ---- */
+  'app.title':        { mr: 'Android app',      en: 'Android app' },
+  'app.yourVersion':  { mr: 'तुमचे version',     en: 'Your version' },
+  'app.latest':       { mr: 'नवीन version',      en: 'Latest version' },
+  'app.download':     { mr: 'App डाउनलोड करा',  en: 'Download the app' },
+  'app.installHint':  { mr: 'फोनवर उघडा → Install. पहिल्यांदा "Unknown apps" ला परवानगी द्या.',
+                        en: 'Open on your phone → Install. Allow "Install unknown apps" the first time.' },
+  'app.update':       { mr: 'Update करा',       en: 'Update to' },
+  'app.updateHint':   { mr: 'Download झाल्यावर file उघडा → Update. तुमची माहिती तशीच राहील.',
+                        en: 'When downloaded, open the file → Update. Your data stays.' },
+  'app.upToDate':     { mr: 'तुमचे app नवीनतम आहे', en: 'Your app is up to date' },
+
   /* ---- common ---- */
   'common.close':     { mr: 'बंद करा',         en: 'Close' },
   'common.cancel':    { mr: 'रद्द करा',        en: 'Cancel' },

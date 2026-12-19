@@ -76,6 +76,25 @@ Push to `main` (any change in `ADMIN/`, `USER/`, `index.html`, `root.css` or
 
 To update: install the new APK the same way — the app keeps the login.
 
+## Download link for tenants (automatic)
+
+Every **signed** build from `main` is also published as a GitHub Release
+(`v1.0.<build>`, file `ShopManagement.apk`; the newest 10 are kept). Nothing to
+upload by hand:
+
+* the **sign-in page** of the website shows "Download the Android app" (version, size);
+* the tenant's **⋮ menu** has the same button (in the app: version + Update);
+* admin **Settings → Android app** shows the link to copy and send on WhatsApp;
+* the **app itself** shows "New app version … → Update" when a newer one is out
+  ("Later" hides it for 3 days).
+
+Permanent link to the newest APK:
+`https://github.com/tejasgund/shopmanagement-frontend/releases/latest/download/ShopManagement.apk`
+
+The server reads the latest release from the repository in Settings → Branding →
+"Android app: GitHub repository" (blank hides all the buttons). Debug builds
+(no signing key) are not published, because they cannot update an installed app.
+
 ## Phone notifications (Firebase, free)
 
 The app can show notifications on the phone (new bill, payment received,

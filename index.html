@@ -70,6 +70,15 @@
         <div class="login-help-sub"><span data-i18n="call">फोन करा</span> <strong>Tejas Gund</strong> — <a href="tel:+918177809890">+91 81778 09890</a></div>
       </div>
     </div>
+
+    <!-- Android app download: shown only on the website, once a release exists (GET /api/app/latest) -->
+    <a class="login-app" id="loginApp" href="#" style="display:none;" rel="noopener">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v8M9 12l3 3 3-3"/></svg>
+      <span>
+        <span class="login-app-title" data-i18n="appTitle">Android app डाउनलोड करा</span>
+        <span class="login-app-sub" id="loginAppSub"></span>
+      </span>
+    </a>
   </div>
 </div>
 
@@ -95,6 +104,8 @@ const LOGIN_STRINGS = {
                 en: 'Sign in failed. Check your credentials.' },
   show:       { mr: 'दाखवा',              en: 'SHOW' },
   hide:       { mr: 'लपवा',               en: 'HIDE' },
+  appTitle:   { mr: 'Android app डाउनलोड करा', en: 'Download the Android app' },
+  appSub:     { mr: 'Install करताना "Unknown apps" ला परवानगी द्या', en: 'Allow "Install unknown apps" when asked' },
 };
 
 function loginLang(){ return localStorage.getItem('tms_lang') || 'mr'; }
@@ -176,6 +187,21 @@ const loginForm = document.getElementById('loginForm');
 const loginError = document.getElementById('loginError');
 const loginBtn = document.getElementById('loginBtn');
 const loginBtnText = document.getElementById('loginBtnText');
+
+// "Download the Android app" - on the website only (the app is already installed).
+(function () {
+  if (window.TMS_APP && window.TMS_APP.isNative) return;
+  fetch(`${API_BASE_URL}/api/app/latest`).then(r => r.ok ? r.json() : null).then(a => {
+    if (!a || !a.available || !a.url) return;
+    const link = document.getElementById('loginApp');
+    link.href = a.url;
+    const sub = document.getElementById('loginAppSub');
+    const render = () => { sub.textContent = `v${a.version}${a.size_mb ? ' · ' + a.size_mb + ' MB' : ''} · ${lt('appSub')}`; };
+    render();
+    document.querySelectorAll('[data-login-lang]').forEach(b => b.addEventListener('click', render));
+    link.style.display = 'flex';
+  }).catch(() => {});
+})();
 
 // Show a note if we were redirected here because the session expired.
 (function () {

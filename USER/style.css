@@ -889,3 +889,5 @@ input,textarea,select{ font-family:inherit; font-size:16px; }  /* 16px stops iOS
 }
 .tp-toggle input:checked{ background:var(--green); }
 .tp-toggle input:checked::after{ left:21px; }
+a.tp-btn{ text-decoration:none; display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
+#tpAppBox{ margin-top:6px; }

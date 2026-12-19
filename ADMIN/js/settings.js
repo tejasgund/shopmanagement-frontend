@@ -97,7 +97,8 @@ async function settingsView(){
     <button class="btn btn-primary" id="saveSettingsBtn">Save changes</button>
   </div>
 
-  <div id="storageCard" style="margin-top:22px;"></div>`;
+  <div id="storageCard" style="margin-top:22px;"></div>
+  <div id="mobileAppCard"></div>`;
 }
 
 function settingFieldHtml(s){
@@ -191,6 +192,7 @@ function refreshUploadWindowWarning(){
 function attachSettingsHandlers(){
   refreshUploadWindowWarning();
   if (typeof renderStorageCard === 'function') renderStorageCard();
+  if (typeof renderMobileAppCard === 'function') renderMobileAppCard();
   ['meter.tenant_upload_any_day', 'meter.tenant_upload_from_day', 'meter.tenant_upload_to_day']
     .forEach(key => document
       .querySelector(`[data-setting-key="${key}"]`)

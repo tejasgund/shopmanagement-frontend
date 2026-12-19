@@ -18,6 +18,10 @@
         right screen. Only in builds made with google-services.json
         (prepare-www.mjs sets PUSH_BUILD) — without it, asking Firebase
         for a token would crash the app.
+     6. New version notice: when the server says a newer APK is published
+        (GET /api/app/latest, from GitHub Releases), a banner offers
+        "Update"; it opens the APK in the phone's browser to install.
+        "Later" hides it for 3 days for that version.
    ================================================================ */
 (function () {
   'use strict';
@@ -348,6 +352,59 @@
     }).catch(function (e){ console.warn('Push permission', e); });
   }
 
+  /* ---------------- 6. New version notice ---------------- */
+  var SKIP_KEY = 'tms_update_skip';
+  function newer(a, b){
+    var pa = String(a || '').split('.'), pb = String(b || '').split('.');
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++){
+      var x = parseInt(pa[i], 10) || 0, y = parseInt(pb[i], 10) || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  function checkForUpdate(){
+    if (!inSubApp || APP_VERSION === 'dev' || !getServer()) return;
+    fetch(getServer() + '/api/app/latest', { cache: 'no-store' })
+      .then(function (r){ return r.ok ? r.json() : null; })
+      .then(function (a){
+        if (!a || !a.available || !a.url || !newer(a.version, APP_VERSION)) return;
+        var skip = null;
+        try { skip = JSON.parse(localStorage.getItem(SKIP_KEY) || 'null'); } catch (e) {}
+        if (skip && skip.v === a.version && skip.until > Date.now()) return;
+        showUpdateBanner(a);
+      }).catch(function(){});
+  }
+  function showUpdateBanner(a){
+    if (document.getElementById('tmsUpdate')) return;
+    var lang = 'mr';
+    try { lang = localStorage.getItem('tms_lang') || (/\/ADMIN\//.test(path) ? 'en' : 'mr'); } catch (e) {}
+    var en = lang === 'en';
+    var css = document.createElement('style');
+    css.textContent = '#tmsUpdate{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:9990;' +
+      'display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#1E1B4B;color:#fff;' +
+      'box-shadow:0 10px 30px rgba(15,23,42,.35);font:14px/1.35 Inter,system-ui,sans-serif}' +
+      '#tmsUpdate .t{flex:1;min-width:0}#tmsUpdate .t b{display:block;font-size:14px}#tmsUpdate .t span{font-size:12px;opacity:.8}' +
+      '#tmsUpdate button{border:0;border-radius:8px;padding:8px 12px;font-weight:600;font-size:13px}' +
+      '#tmsUpdate .go{background:#fff;color:#1E1B4B}#tmsUpdate .no{background:transparent;color:#fff;opacity:.8}';
+    document.head.appendChild(css);
+    var el = document.createElement('div');
+    el.id = 'tmsUpdate';
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<div class="t"><b>' + (en ? 'New app version ' : 'नवीन app version ') + esc(a.version) + '</b>' +
+      '<span>' + (en ? 'You have ' : 'तुमच्याकडे ') + esc(APP_VERSION) + (en ? ' · your data stays' : ' · तुमची माहिती तशीच राहील') + '</span></div>' +
+      '<button type="button" class="go">' + (en ? 'Update' : 'Update करा') + '</button>' +
+      '<button type="button" class="no" aria-label="Later">' + (en ? 'Later' : 'नंतर') + '</button>';
+    document.body.appendChild(el);
+    el.querySelector('.go').addEventListener('click', function (){
+      location.href = a.url;          // outside address → the phone's browser downloads the APK
+      el.remove();
+    });
+    el.querySelector('.no').addEventListener('click', function (){
+      try { localStorage.setItem(SKIP_KEY, JSON.stringify({ v: a.version, until: Date.now() + 3 * 86400000 })); } catch (e) {}
+      el.remove();
+    });
+  }
+
   /* ---------------- start ---------------- */
   if (isNative) installFileHooks();
   function onReady(){
@@ -360,6 +417,7 @@
       var App = plugin('App');
       if (App && App.addListener) App.addListener('backButton', function (ev){ handleBack(ev && ev.canGoBack); });
       try { setupPush(); } catch (e) { console.warn('Push setup failed', e); }
+      setTimeout(checkForUpdate, 2500);
       var Splash = plugin('SplashScreen');
       if (Splash && Splash.hide) setTimeout(function(){ try { Splash.hide(); } catch (e) {} }, 150);
     }

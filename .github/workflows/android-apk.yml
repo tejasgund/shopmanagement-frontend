@@ -1,6 +1,11 @@
 # Builds the Android app (mobile/) and attaches the APK to the run.
 # Download it from: GitHub → Actions → "Android APK" → latest run → Artifacts.
 #
+# Signed builds from main are also published as a GitHub Release
+# "v1.0.<run>" with ShopManagement.apk. The website's "Download app"
+# buttons and the app's "new version" notice use the latest release
+# (backend: GET /api/app/latest). The newest 10 releases are kept.
+#
 # Runs on every push to main that changes the app screens, and on demand
 # (Actions → Android APK → Run workflow, where you can also set the server
 # address the app should connect to first).
@@ -33,6 +38,9 @@ on:
 concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: write          # publish the GitHub Release with the APK
 
 jobs:
   build:
@@ -136,3 +144,32 @@ jobs:
           path: mobile/dist/*
           if-no-files-found: error
           retention-days: 60
+
+      # Public download link for the website and the in-app update notice.
+      # Only signed APKs: a debug APK cannot update an installed app.
+      - name: Publish release (website download)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="$(ls dist/*.apk 2>/dev/null | grep -v -- '-debug\.apk$' | head -n 1 || true)"
+          if [ -z "${APK}" ]; then
+            echo "::notice::Debug build — not published as a release (add the signing key secrets)."
+            exit 0
+          fi
+          cp "${APK}" dist/ShopManagement.apk
+          if gh release view "v${APP_VERSION}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            # re-run of the same build: replace the file
+            gh release upload "v${APP_VERSION}" dist/ShopManagement.apk --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "v${APP_VERSION}" dist/ShopManagement.apk \
+              --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --latest \
+              --title "Android app v${APP_VERSION}" \
+              --notes "Install: open this page on the phone → ShopManagement.apk → Install. Updates the app already installed (same signing key)."
+          fi
+          # keep the newest 10 releases
+          gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[10:] | .[].tagName' \
+            | while read -r t; do [ -n "$t" ] && gh release delete "$t" --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag || true; done
+          echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/ShopManagement.apk"
