@@ -95,7 +95,9 @@ async function settingsView(){
   <div class="settings-actions">
     <button class="btn btn-ghost" id="resetSettingsBtn">Reset all to defaults</button>
     <button class="btn btn-primary" id="saveSettingsBtn">Save changes</button>
-  </div>`;
+  </div>
+
+  <div id="storageCard" style="margin-top:22px;"></div>`;
 }
 
 function settingFieldHtml(s){
@@ -188,6 +190,7 @@ function refreshUploadWindowWarning(){
 
 function attachSettingsHandlers(){
   refreshUploadWindowWarning();
+  if (typeof renderStorageCard === 'function') renderStorageCard();
   ['meter.tenant_upload_any_day', 'meter.tenant_upload_from_day', 'meter.tenant_upload_to_day']
     .forEach(key => document
       .querySelector(`[data-setting-key="${key}"]`)
